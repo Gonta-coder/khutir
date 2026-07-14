@@ -217,7 +217,7 @@ function syncVill(){
  while(vill.length>n)vill.pop();
  for(let i=0;i<vill.length;i++){vill[i].k=i<kz;vill[i].ch=!vill[i].k&&i%5===4;if(vill[i].ch)vill[i].sp=Math.max(vill[i].sp,26);}
 }
-function mkV(){const p=freeSpot();return{x:p.x*T+T/2,y:p.y*T+T/2,tx:0,ty:0,wt:0,k:0,f:Math.random()<.45,sp:14+Math.random()*10};}
+function mkV(){const p=freeSpot();return{x:p.x*T+T/2,y:p.y*T+T/2,tx:0,ty:0,wt:0,k:0,f:Math.random()<.45,sp:14+Math.random()*10,sd:Math.random()*1000};}
 function freeSpot(){
  for(let i=0;i<80;i++){
   const b=S.b[(Math.random()*S.b.length)|0];
@@ -674,7 +674,7 @@ function startBattle(P,murza,siege){
  spawnWave(P,murza);
  // оборонці шикуються при криниці — за частоколом
  const bx=(CXX+2)*T, by=CYY*T;
- const add=(tp,hp,dm)=>B.df.push({x:bx+(Math.random()*40-20),y:by+(Math.random()*140-70),hp,dm,tp,nm:nm(false),cd:Math.random()*500,mv:0});
+ const add=(tp,hp,dm)=>B.df.push({x:bx+(Math.random()*40-20),y:by+(Math.random()*140-70),hp,dm,tp,nm:nm(false),cd:Math.random()*500,mv:0,sd:Math.random()*1000});
  const zbr=S.b.some(b=>b.t==='kuznya'&&b.l===2&&!b.cd), vetB=S.vet?1:0;
  for(let i=0;i<Math.max(0,S.koz-S.away);i++)add('k',3,(zbr?2:1)+vetB);
  for(let i=0;i<S.serd;i++)add('s',3,1+vetB);
@@ -1397,7 +1397,7 @@ function draw(t){
    cx.beginPath();cx.arc(sh.x1,sh.y1-2,2+p*4,0,7);cx.fill();
   });
   B.df.forEach(u=>{
-   if(u.tp==='p'){peep({x:u.x,y:u.y,f:false,k:false,mv:u.mv,ch:false,sl:u.sl},t);
+   if(u.tp==='p'){peep({x:u.x,y:u.y,f:false,k:false,mv:u.mv,ch:false,sl:u.sl,sd:u.sd},t);
     cx.strokeStyle='#8a6a42';cx.beginPath();cx.moveTo(u.x+4,u.y-2);cx.lineTo(u.x+8,u.y-12);cx.stroke();}
    else if(u.tp==='s'){ // сердюк: зелений жупан + рушниця
     const bob=Math.sin(t/150+u.x)*1.2,x=u.x,y=u.y+bob;
@@ -1409,8 +1409,8 @@ function draw(t){
     cx.strokeStyle='#4a3a2a';cx.lineWidth=2;cx.beginPath();cx.moveTo(x-2,y-5);cx.lineTo(x+9,y-10);cx.stroke();cx.lineWidth=1;
     cx.fillStyle='#8a8f96';cx.fillRect(x+7,y-11,3,2);
    }
-   else if(u.tp==='a'){peep({x:u.x,y:u.y,f:false,k:false,a:true,mv:u.mv,ch:false,sl:u.sl},t);}
-   else peep({x:u.x,y:u.y,f:false,k:true,mv:u.mv,ch:false,sl:u.sl},t);
+   else if(u.tp==='a'){peep({x:u.x,y:u.y,f:false,k:false,a:true,mv:u.mv,ch:false,sl:u.sl,sd:u.sd},t);}
+   else peep({x:u.x,y:u.y,f:false,k:true,mv:u.mv,ch:false,sl:u.sl,sd:u.sd},t);
    if(u.sl&&t-u.sl<180&&u.tp!=='s'&&u.tp!=='a'){cx.strokeStyle='#fff';cx.beginPath();cx.arc(u.x+6,u.y-8,6,-.6,.9);cx.stroke();}
   });
   B.fx.forEach(f=>{const p=(t-f.t0)/450;
@@ -1434,7 +1434,7 @@ function draw(t){
  if(S.fam&&S.fam.length){const k=S.b.find(b=>b.t==='kryn');if(k){
   S.fam.forEach((ch,i)=>{
    const cx0=k.x*T+T/2+Math.sin(t/500+i*2)*20, cy0=k.y*T+T+10+Math.cos(t/400+i*3)*12;
-   peep({x:cx0,y:cy0,k:false,f:ch.f,mv:1,ch:true},t);
+   peep({x:cx0,y:cy0,k:false,f:ch.f,mv:1,ch:true,sd:i},t);
   });
  }}
  // собака бігає за людьми
@@ -1591,7 +1591,7 @@ function workerAt(b,t){
  }
  const idle=b.wwt>0;
  // звичайна людина: йде — як усі, стоїть — махає інструментом
- peep({x:b.wx,y:b.wy,k:false,f:!!b.wf,mv:!idle,ch:false},t);
+ peep({x:b.wx,y:b.wy,k:false,f:!!b.wf,mv:!idle,ch:false,sd:b.x*13+b.y*7},t);
  if(idle){
   const sw=Math.sin(t/380+b.x*3);
   cx.save();cx.translate(b.wx+4,b.wy-5);cx.rotate(.5+sw*.45);
@@ -1694,7 +1694,7 @@ function drawB(b,px,py,t,win,se){
   if(se===2&&(S.day-1)%SEAS<2&&!b.fal&&b.wk){
    for(let i=0;i<2;i++){
     const hx=px+12+i*30+Math.sin(t/800+i*3)*8, hy=py+14+i*26;
-    peep({x:hx,y:hy,k:false,f:i===1,mv:1,ch:false},t);
+    peep({x:hx,y:hy,k:false,f:i===1,mv:1,ch:false,sd:b.x*13+b.y*7+i},t);
     cx.strokeStyle='#8a8f96';cx.beginPath();
     cx.arc(hx+5,hy-4,5,.4+Math.sin(t/300+i)*.4,1.8+Math.sin(t/300+i)*.4);cx.stroke(); // серп
    }}
@@ -2106,6 +2106,22 @@ function kobzar(x,y,t){
  cx.fillStyle='rgba(240,226,192,'+(1-p).toFixed(2)+')';
  cx.font='8px serif';cx.fillText('♪',x+10,y-10-p*12);
 }
+// ===== РІЗНОМАНІТНІСТЬ ЗОВНІШНОСТІ =====
+const VAR={
+ vysh:['#c94f2b','#a8342a','#3d6a9c','#4a7a3a','#8a5c2a'], // вишивка (селянин/дитина/жінка)
+ hat: ['#d9b45a','#c9a24a','#8a6a42','#5a4630'],           // бриль селянина
+ hair:['#3a2c1a','#1d1712','#5a4a34','#8a8478'],           // волосся/вуса
+ zhup:['#2f5fa0','#b23a24','#3a7a3a','#8a6a2a'],           // жупан козака
+ zhus:['#24487c','#8a2c1c','#2c5c2c','#6b5220'],           // тінь жупана (пара до zhup)
+ shly:['#c9302b','#2f5fa0','#e0b83e','#f5eedb'],           // шлик козака
+ plk: ['#3d6a9c','#4a7a3a','#8a3a4a','#6b4a2a'],           // плахта жінки
+ plks:['#2f527c','#3a6030','#6b2c3a','#513a22'],           // тінь плахти (пара до plk)
+ hst: ['#c9302b','#f5eedb','#3d6a9c','#4a7a3a'],           // хустка жінки
+ clk: ['#8a5c34','#5a6b3a','#4a3a2a','#6b4a5a'],           // кобеняк стрільця
+ clks:['#6e4626','#465428','#2e241a','#523848'],           // тінь кобеняка (пара до clk)
+};
+const hsh=(s,k)=>{const x=Math.sin(s*12.9898+k*78.233)*43758.5453;return x-Math.floor(x);};
+const vIdx=(s,k,n)=>Math.floor(hsh(s,k)*n);
 function peep(v,t){
  const O='#2b2016';
  const dir=(v.tx!==undefined&&v.tx<v.x-0.5)?-1:1;
@@ -2113,32 +2129,36 @@ function peep(v,t){
  const fr=v.mv?Math.sin(t/150+(v.x||0))*2.4:0; // безперервний крок замість різкого перескоку
  const step=v.mv?(((t/150|0)%2)?1:0):0;
  const atk=(v.sl&&t-v.sl<200)?(t-v.sl)/200:null; // фаза удару 0..1
+ const sd=v.sd||0; // персональне «насіння» — стабільна різноманітність кольору без миготіння
  cx.save();
  if(dir<0){cx.translate(2*X,0);cx.scale(-1,1);}
  if(v.ch){ // дітлахи
   const Y=Math.round(v.y+Math.sin(t/100+v.x)*1.5);
+  const vc=VAR.vysh[vIdx(sd,1,VAR.vysh.length)], hc=VAR.hat[vIdx(sd,2,VAR.hat.length)];
   cx.fillStyle='rgba(0,0,0,.22)';cx.fillRect(X-3,Math.round(v.y)+4,6,2);
   cx.fillStyle=O;cx.fillRect(X-4,Y-11,8,16);
   cx.fillStyle='#5e4a34';cx.fillRect(X-3+fr/2,Y,2,4);cx.fillRect(X+1-fr/2,Y,2,4);
   cx.fillStyle='#f5eedb';cx.fillRect(X-3,Y-6,6,6);
-  cx.fillStyle='#c94f2b';cx.fillRect(X-1,Y-6,2,3);
+  cx.fillStyle=vc;cx.fillRect(X-1,Y-6,2,3);
   cx.fillStyle='#e8b98a';cx.fillRect(X-2,Y-10,5,4);
-  cx.fillStyle='#6b4a2a';cx.fillRect(X-2,Y-10,5,2);
+  cx.fillStyle=hc;cx.fillRect(X-2,Y-10,5,2);
   cx.restore();return;
  }
  const Y=Math.round(v.y+Math.sin(t/150+v.x)*1);
  cx.fillStyle='rgba(0,0,0,.25)';cx.fillRect(X-4,Math.round(v.y)+5,8,2);
  if(v.k){ // козак
+  const zi=vIdx(sd,1,VAR.zhup.length), zc=VAR.zhup[zi], zs=VAR.zhus[zi];
+  const shc=VAR.shly[vIdx(sd,3,VAR.shly.length)], hrc=VAR.hair[vIdx(sd,4,VAR.hair.length)];
   cx.fillStyle=O;cx.fillRect(X-5,Y-18,10,25);
   cx.fillStyle='#b23a24';cx.fillRect(X-4+fr,Y-2,3,7);cx.fillRect(X+1-fr,Y-2,3,7); // шаровари
   cx.fillStyle='#1d1712';cx.fillRect(X-4+fr,Y+3,3,2);cx.fillRect(X+1-fr,Y+3,3,2); // чоботи
-  cx.fillStyle='#2f5fa0';cx.fillRect(X-4,Y-10,8,8); // жупан
-  cx.fillStyle='#24487c';cx.fillRect(X-4,Y-10,2,8);
+  cx.fillStyle=zc;cx.fillRect(X-4,Y-10,8,8); // жупан
+  cx.fillStyle=zs;cx.fillRect(X-4,Y-10,2,8);
   cx.fillStyle='#d9b45a';cx.fillRect(X-4,Y-5,8,1); // пояс
   cx.fillStyle='#e8b98a';cx.fillRect(X-3,Y-15,6,5); // лице
-  cx.fillStyle='#3a2c1a';cx.fillRect(X-2,Y-11,4,1); // вуса
+  cx.fillStyle=hrc;cx.fillRect(X-2,Y-11,4,1); // вуса
   cx.fillStyle='#23201c';cx.fillRect(X-4,Y-17,8,3); // шапка
-  cx.fillStyle='#c9302b';cx.fillRect(X+2,Y-16,2,4); // шлик
+  cx.fillStyle=shc;cx.fillRect(X+2,Y-16,2,4); // шлик
   if(atk!==null){ // випад списом уперед
    cx.save();cx.translate(X+3,Y-12);cx.rotate(-.8+atk*.8);
    cx.fillStyle='#6b4a2a';cx.fillRect(0,-1,16,2);
@@ -2149,13 +2169,14 @@ function peep(v,t){
    cx.fillStyle='#aab2ba';cx.fillRect(X+4,Y-18+fr/3,3,3);
   }
  }else if(v.a){ // стрілець: лучник із сагайдаком
+  const ci=vIdx(sd,1,VAR.clk.length), cc=VAR.clk[ci], cs=VAR.clks[ci];
   cx.fillStyle=O;cx.fillRect(X-5,Y-17,10,24);
   cx.fillStyle='#4a3a2a';cx.fillRect(X-4+fr,Y-1,3,6);cx.fillRect(X+1-fr,Y-1,3,6);
   cx.fillStyle='#1d1712';cx.fillRect(X-4+fr,Y+4,3,2);cx.fillRect(X+1-fr,Y+4,3,2);
-  cx.fillStyle='#8a5c34';cx.fillRect(X-4,Y-9,8,9);
-  cx.fillStyle='#6e4626';cx.fillRect(X-4,Y-9,2,9);
+  cx.fillStyle=cc;cx.fillRect(X-4,Y-9,8,9);
+  cx.fillStyle=cs;cx.fillRect(X-4,Y-9,2,9);
   cx.fillStyle='#e8b98a';cx.fillRect(X-3,Y-14,6,5);
-  cx.fillStyle='#3a2c1a';cx.fillRect(X-2,Y-10,4,1);
+  cx.fillStyle=VAR.hair[vIdx(sd,4,VAR.hair.length)];cx.fillRect(X-2,Y-10,4,1);
   cx.fillStyle='#5a4a3a';cx.fillRect(X-4,Y-16,8,3);
   cx.fillStyle='#6e5232';cx.fillRect(X-7,Y-14,3,9); // сагайдак зі стрілами
   cx.fillStyle='#e8ddc0';cx.fillRect(X-6,Y-17,1,4);cx.fillRect(X-4.5,Y-17,1,4);
@@ -2167,25 +2188,28 @@ function peep(v,t){
    cx.strokeStyle='#e8ddc0';cx.beginPath();cx.moveTo(X+7,Y-14);cx.lineTo(X+7,Y-2);cx.stroke();
   }
  }else if(v.f){ // жінка
+  const pi=vIdx(sd,1,VAR.plk.length), pc=VAR.plk[pi], ps=VAR.plks[pi];
+  const hst=VAR.hst[vIdx(sd,2,VAR.hst.length)], vc=VAR.vysh[vIdx(sd,3,VAR.vysh.length)];
   cx.fillStyle=O;cx.fillRect(X-5,Y-15,10,21);
-  cx.fillStyle='#3d6a9c';cx.fillRect(X-4+step,Y-4,8,9); // плахта
-  cx.fillStyle='#2f527c';cx.fillRect(X-4+step,Y-4,2,9);
+  cx.fillStyle=pc;cx.fillRect(X-4+step,Y-4,8,9); // плахта
+  cx.fillStyle=ps;cx.fillRect(X-4+step,Y-4,2,9);
   cx.fillStyle='#e8ddc0';cx.fillRect(X-1,Y-3,3,7); // фартух
   cx.fillStyle='#f5eedb';cx.fillRect(X-4,Y-9,8,5); // сорочка
-  cx.fillStyle='#c94f2b';cx.fillRect(X-1,Y-9,2,4); // вишивка
+  cx.fillStyle=vc;cx.fillRect(X-1,Y-9,2,4); // вишивка
   cx.fillStyle='#e8b98a';cx.fillRect(X-3,Y-13,6,4); // лице
-  cx.fillStyle='#c9302b';cx.fillRect(X-4,Y-15,8,3);cx.fillRect(X-4,Y-12,2,3); // хустка
+  cx.fillStyle=hst;cx.fillRect(X-4,Y-15,8,3);cx.fillRect(X-4,Y-12,2,3); // хустка
  }else{ // селянин
+  const vc=VAR.vysh[vIdx(sd,1,VAR.vysh.length)], hc=VAR.hat[vIdx(sd,2,VAR.hat.length)], hrc=VAR.hair[vIdx(sd,4,VAR.hair.length)];
   cx.fillStyle=O;cx.fillRect(X-5,Y-16,10,23);
   cx.fillStyle='#d8cfb4';cx.fillRect(X-4+fr,Y-1,3,6);cx.fillRect(X+1-fr,Y-1,3,6); // полотняні штани
   cx.fillStyle='#1d1712';cx.fillRect(X-4+fr,Y+3,3,2);cx.fillRect(X+1-fr,Y+3,3,2);
   cx.fillStyle='#f5eedb';cx.fillRect(X-4,Y-9,8,8); // вишиванка
   cx.fillStyle='#e3d8bc';cx.fillRect(X-4,Y-9,2,8);
-  cx.fillStyle='#c94f2b';cx.fillRect(X-1,Y-9,2,5); // вишивка
+  cx.fillStyle=vc;cx.fillRect(X-1,Y-9,2,5); // вишивка
   cx.fillStyle='#8a3a2a';cx.fillRect(X-4,Y-2,8,1); // крайка
   cx.fillStyle='#e8b98a';cx.fillRect(X-3,Y-13,6,4); // лице
-  cx.fillStyle='#3a2c1a';cx.fillRect(X-2,Y-10,4,1);
-  cx.fillStyle='#d9b45a';cx.fillRect(X-5,Y-14,10,2);cx.fillRect(X-2,Y-16,4,2); // бриль
+  cx.fillStyle=hrc;cx.fillRect(X-2,Y-10,4,1);
+  cx.fillStyle=hc;cx.fillRect(X-5,Y-14,10,2);cx.fillRect(X-2,Y-16,4,2); // бриль
  }
  cx.restore();
 }
@@ -2279,7 +2303,7 @@ function drawLJ(b,t,key){
  key=key||'lj';
  if(!b[key])return;
  const L=b[key], mv=L.st==='go_chop'||L.st==='go_plant'||L.st==='carry';
- peep({x:L.x,y:L.y,k:false,f:key==='lj2'?!!b.wf2:!!b.wf,mv,ch:false},t);
+ peep({x:L.x,y:L.y,k:false,f:key==='lj2'?!!b.wf2:!!b.wf,mv,ch:false,sd:b.x*13+b.y*7+(key==='lj2'?1:0)},t);
  if(L.st==='chop'){ // замах сокирою + тріски
   const sw=Math.sin(t/130);
   cx.save();cx.translate(L.x+3,L.y-7);cx.rotate(-1+Math.abs(sw)*1.3);
@@ -2346,7 +2370,7 @@ function updateGJ(b,dt,t){
 function drawGJ(b,t){
  if(!b.gj)return;
  const G=b.gj, mv=G.st==='go'||G.st==='carry';
- peep({x:G.x,y:G.y,k:false,f:!!b.wf,mv,ch:false},t);
+ peep({x:G.x,y:G.y,k:false,f:!!b.wf,mv,ch:false,sd:b.x*13+b.y*7},t);
  if(G.st==='work'){
   if(b.t==='ryba'){ // вудить: вудка до води + поплавець
    const dir=G.tg&&G.tg.x*T<G.x?-1:1;
