@@ -22,7 +22,7 @@ html,body{height:100%;overflow:hidden;background:#241c12;font-family:system-ui,-
 #nav button{flex:1;background:linear-gradient(#5a452b,#3d2f1c);border:1px solid #8a6a42;border-radius:8px;color:#f0e2c0;padding:8px 2px;font-size:12px;line-height:1.25}
 #nav button.on{background:linear-gradient(#8a6a3a,#5a452b);border-color:#d9a95a}
 #mm{position:fixed;right:8px;bottom:66px;border:2px solid #8a6a42;border-radius:6px;z-index:5;background:#000}
-#zoom{position:fixed;right:8px;bottom:170px;z-index:5;display:flex;flex-direction:column;gap:6px}
+#zoom{position:fixed;right:8px;bottom:170px;z-index:7;display:flex;flex-direction:column;gap:6px}
 #zoom button{width:40px;height:40px;font-size:22px;background:rgba(58,46,31,.92);border:2px solid #8a6a42;border-radius:8px;color:#f0e2c0}
 #zoom button.on{background:linear-gradient(#8a6a3a,#5a452b);border-color:#d9a95a}
 .panel{position:fixed;left:0;right:0;bottom:54px;max-height:52vh;overflow-y:auto;background:#33281a;border-top:2px solid #8a6a42;color:#f0e2c0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:6;display:none}
@@ -87,7 +87,8 @@ html,body{height:100%;overflow:hidden;background:#241c12;font-family:system-ui,-
 <script>
 'use strict';
 // ===== КОНСТАНТИ =====
-const T=38, MW=46, MH=34, DAY=30000, SEAS=10;
+const T=38, MW=46, MH=34, DAY=45000, SEAS=10;
+const PHN=['День','Вечір','Ніч','Досвіток'], PHI=['☀️','🌆','🌙','🌄'];
 const BT2RES={pole:'f',khliv:'f',ryba:'f',drov:'w',glyn:'c',sol:'salt',rud:'o'};
 const CXX=24, CYY=17;
 const SN=['Весна','Літо','Осінь','Зима'];
@@ -95,6 +96,7 @@ const NMM=['Гнат','Северин','Панас','Остап','Тарас','�
 const NMF=['Оксана','Ганна','Мотря','Одарка','Килина','Явдоха','Соломія','Христя','Векла','Горпина'];
 const nm=f=>(f?NMF:NMM)[(Math.random()*(f?NMF:NMM).length)|0];
 let NGT=0; // 0 — день, 1 — глупа ніч
+let DPH=0; // індекс фази доби: 0 день, 1 вечір, 2 ніч, 3 досвіток (див. PHN/PHI)
 const cv=document.getElementById('cv'), cx=cv.getContext('2d');
 const mmv=document.getElementById('mm'), mmx=mmv.getContext('2d');
 let DPR=1, Z=1; const ZMIN=.35, ZMAX=1.8;
@@ -288,14 +290,24 @@ function prodRate(b){
  if(b.t==='korchma')return b.wk?R((b.l===2?6:3)+xb,'g'):R(0,'g');
  if(b.t==='pek')return(b.wk&&cnt('vitryak')&&S.f>=4)?{amt:7,res:'g'}:R(0,'g');
  if(b.t==='sol')return(b.wk&&cnt('ryba')&&se!==3&&S.f>=2&&S.salt+(b.out||0)<30)?{amt:3,res:'salt'}:R(0,'salt');
- if(b.t==='ryba'||b.t==='glyn'||b.t==='rud'||b.t==='drov')return{live:1,on:!!b.wk,res:b.t==='drov'?'w':(BT2RES[b.t]||'w')};
+ if(b.t==='ryba'||b.t==='glyn'||b.t==='rud'){
+  if(!b.wk)return{amt:0,res:BT2RES[b.t]||'w',approx:1};
+  const cfg=GCFG[b.t], l2=b.l===2, amt=l2?cfg.al2:cfg.amt, work=l2?cfg.wl2:cfg.work;
+  const cycle=work+1600; // + приблизна дорога туди-назад до вузла ресурсу
+  return{amt:Math.max(0,Math.round(amt/(cycle/1000)*(DAY/1000)*mk)),res:BT2RES[b.t]||'w',approx:1};
+ }
+ if(b.t==='drov'){
+  if(!b.wk)return{amt:0,res:'w',approx:1};
+  const chop=b.l===2?2400:3800, carry=xb?4:3, cycle=chop+2600;
+  return{amt:Math.max(0,Math.round(carry/(cycle/1000)*(DAY/1000)*mk)),res:'w',approx:1};
+ }
  return null;
 }
 function rateStr(b){
  const r=prodRate(b);
  if(!r)return '';
- if(r.live)return r.on?'<br>⚙️ Видобуває безперервно — дивись, як росте купа.':'<br>⏹ Не працює — видобуток 0.';
- return '<br>📈 Зараз виробляє: <b>'+r.amt+RESIC[r.res]+'</b>/день'+(r.amt===0?' (не виробляє)':'')+'.';
+ const pfx=r.approx?'≈ ':'';
+ return '<br>📈 Зараз виробляє: <b>'+pfx+r.amt+RESIC[r.res]+'</b>/день'+(r.amt===0?' (не виробляє)':'')+'.';
 }
 function dayTick(){
  S.day++;
@@ -1031,7 +1043,8 @@ function topbar(){
   (S.fam&&S.fam.length>0?'<span class="chip">🧒 <b>'+S.fam.length+'</b></span>':'')+
   (S.taxH>0||S.taxB>0?'<span class="chip">🏛 <b>'+S.taxH+'/'+S.taxB+'%</b></span>':'')+
   '<span class="chip">👥 <b>'+(S.pop+S.koz)+'/'+popMax()+'</b></span>'+
-  '<span class="chip">'+ic+' <b>'+SN[se]+'</b>, день '+S.day+'</span>';
+  '<span class="chip">'+ic+' <b>'+SN[se]+'</b>, день '+S.day+'</span>'+
+  '<span class="chip">'+PHI[DPH]+' <b>'+PHN[DPH]+'</b></span>';
  if(bh!==barCache){barCache=bh;$('bar').innerHTML=bh;}
  if(S.qi<Q.length){const q=Q[S.qi],v=Math.min(q.c(),q.m);
   $('qtxt').textContent=q.t;$('qpb').style.width=(v/q.m*100)+'%';
@@ -2410,8 +2423,12 @@ function loop(t){
  const dt=Math.min(50,t-last);last=t;
  if(!paused){acc+=dt;if(acc>=DAY){acc-=DAY;dayTick();}}
  const ph=acc/DAY;
- NGT=ph>.62?Math.min(1,(ph-.62)/.26):0; // вечір → ніч → досвіток
- if(ph>.94)NGT=Math.max(0,1-(ph-.94)/.06);
+ // доба: день (0-.55) → вечір (.55-.72, сутінки до 50%) → ніч (.72-.92, згущується до 100%, тримається) → досвіток (.92-1, світлішає)
+ if(ph<.55){NGT=0;DPH=0;}
+ else if(ph<.72){NGT=(ph-.55)/.17*.5;DPH=1;}
+ else if(ph<.85){NGT=.5+(ph-.72)/.13*.5;DPH=2;}
+ else if(ph<.92){NGT=1;DPH=2;}
+ else{NGT=Math.max(0,1-(ph-.92)/.08);DPH=3;}
  if(S.battle)simBattle(dt,t);
  else if(S.carts)S.carts.forEach(c=>updateCart(c,dt,t));
  if(!S.battle&&!paused)S.b.forEach(b=>{
