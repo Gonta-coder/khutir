@@ -87,10 +87,10 @@ html,body{height:100%;overflow:hidden;background:#241c12;font-family:system-ui,-
 <script>
 'use strict';
 // ===== КОНСТАНТИ =====
-const T=38, MW=46, MH=34, DAY=45000, SEAS=10;
+const T=38, MW=64, MH=48, DAY=45000, SEAS=10;
 const PHN=['День','Вечір','Ніч','Досвіток'], PHI=['☀️','🌆','🌙','🌄'];
 const BT2RES={pole:'f',khliv:'f',ryba:'f',drov:'w',glyn:'c',sol:'salt',rud:'o'};
-const CXX=24, CYY=17;
+const CXX=32, CYY=24;
 const SN=['Весна','Літо','Осінь','Зима'];
 const NMM=['Гнат','Северин','Панас','Остап','Тарас','Микита','Лесь','Демид','Юхим','Свирид','Охрім','Стецько'];
 const NMF=['Оксана','Ганна','Мотря','Одарка','Килина','Явдоха','Соломія','Христя','Векла','Горпина'];
@@ -104,40 +104,41 @@ let DPR=1, Z=1; const ZMIN=.35, ZMAX=1.8;
 // ===== ДОВІДНИК БУДІВЕЛЬ =====
 const BD={
  skl:    {n:'Комора',       ic:'🏚', cost:{w:15},           d:'Свирень на палях. Поденники зносять сюди все добро — без комори врожай лежить коло виробництв і не рахується.'},
- bazar:  {n:'Базар',        ic:'🛍', cost:{w:20,c:10,g:10},  d:'Торгові ятки. Селяни купують тут хліб і рибу за свої копійки — гроші течуть у скарбницю без чумаків. Продавай надлишок люду!'},
- vozov:  {n:'Возовня',       ic:'🛒', cost:{w:20,c:10},      d:'Стайня з підводою. Візник збирає добро з ДАЛЕКИХ виробництв возами (6 за раз) — швидше за пішого.'},
+ bazar:  {n:'Базар',        ic:'🛍', cost:{w:26,c:14},      d:'Торгові ятки. Селяни купують тут хліб і рибу за свої копійки — гроші течуть у скарбницю без чумаків. Продавай надлишок люду!'},
+ vozov:  {n:'Возовня',       ic:'🛒', cost:{w:20,c:10},      d:'Стайня з підводою. Візник збирає добро з ДАЛЕКИХ виробництв возами (6 за раз) — швидше за пішого. Розбудуй — і найми другого візника з возом.'},
  hata:   {n:'Хата-мазанка', ic:'🏠', cost:{w:20,c:15},      d:'+4 до люду. Білі стіни, солом’яна стріха, дим з комина.'},
- pole:   {n:'Поле',         ic:'🌾', cost:{g:15,w:8},       d:'Лан 2×2. Городина потроху годує влітку, а восени — ЖНИВА (великий урожай). Земля виснажується: давай їй пар.',sz:2},
+ pole:   {n:'Поле',         ic:'🌾', cost:{w:10,f:8},       d:'Лан 2×2. Городина потроху годує влітку, а восени — ЖНИВА (великий урожай). Земля виснажується: давай їй пар.',sz:2},
  road:   {n:'Брукована дорога', ic:'🧱', cost:{c:3},           d:'Кам’яний шлях. Люди й візники по ньому вдвічі прудкіші. Веди від комори до виробництв.',road:1},
  vorota: {n:'Ворота',        ic:'🚪', cost:{w:15,c:5},       d:'Міцна брама у валу (міцність 8). Тримає орду вдвічі довше за частокіл.'},
  pal:    {n:'Частокіл',      ic:'🛡', cost:{w:8},            d:'Загострені палі (міцність 4). Орда мусить рубати їх, поки вежі стріляють. Постав кільцем — матимеш укріпрайон.'},
- drov:   {n:'Дроворуб',     ic:'🪓', cost:{g:15},           d:'Хата лісоруба з ділянкою (рамка 7×7). Він сам ходить, рубає, носить колоди, а коли дерев мало — сіє насіння з гілок. Живий цикл лісу!'},
- glyn:   {n:'Глинище',      ic:'🧱', cost:{g:15},           d:'Копач сам ходить до глиняної жили, довбає й носить. Ставити на рудих плямах біля річки.',ondec:3},
- rud:    {n:'Рудня',        ic:'⛏', cost:{w:20,g:10},      d:'Рудокоп сам ходить до багна, копає руду й носить до бази. Ставити на іржавих багнах.',ondec:4},
+ drov:   {n:'Дроворуб',     ic:'🪓', cost:{w:15},           d:'Хата лісоруба з ділянкою (рамка 11×11). Він сам ходить, рубає з коренем, носить колоди, а коли дерев мало — сіє насіння з гілок. Живий цикл лісу! Розбудуй — і найми другого лісоруба на ту саму ділянку.'},
+ glyn:   {n:'Глинище',      ic:'🧱', cost:{w:15},           d:'Копач сам ходить до глиняної жили, довбає й носить. Ставити на рудих плямах біля річки.',ondec:3},
+ rud:    {n:'Рудня',        ic:'⛏', cost:{w:24,c:8},       d:'Рудокоп сам ходить до багна, копає руду й носить до бази. Ставити на іржавих багнах.',ondec:4},
  khliv:  {n:'Хлів',         ic:'🐄', cost:{w:20,c:10},      d:'+2 їжі/день (молоко та яйця, і взимку).'},
  ryba:   {n:'Рибальня',     ic:'🎣', cost:{w:25},           d:'Рибалка сам іде на берег, вудить і несе улов. Працює і взимку (ополонка). Ставити біля річки.',water:1},
- korchma:{n:'Корчма',       ic:'🍺', cost:{w:30,c:20,g:20}, d:'+3₴/день. Відкриває торгівлю з чумаками.'},
- kuznya: {n:'Кузня',        ic:'⚒️', cost:{w:20,c:25,g:15}, d:'+2 оборони. Дозволяє вишкіл козаків.'},
+ korchma:{n:'Корчма',       ic:'🍺', cost:{w:38,c:30},      d:'+3₴/день. Відкриває торгівлю з чумаками.'},
+ kuznya: {n:'Кузня',        ic:'⚒️', cost:{w:28,c:32},      d:'+2 оборони. Дозволяє вишкіл козаків.'},
  vezha:  {n:'Вежа',         ic:'🗼', cost:{w:35},           d:'+3 оборони. Дозорці бачать чамбул здалеку.'},
- vitryak:{n:'Вітряк',       ic:'🌀', cost:{w:40,g:25},      d:'Поля дають на 50% більше. Меле зерно для пекарні.'},
- pek:    {n:'Пекарня',      ic:'🍞', cost:{w:25,c:20,g:20}, d:'Ланцюг: зерно→борошно→хліб. Щодня −4🌾 → +7₴. Потрібен вітряк.',req:'vitryak'},
- sol:    {n:'Солильня',     ic:'🧂', cost:{w:20,g:15},      d:'Ланцюг: риба→соління. Влітку відкладає запас (−2🌾 → +3🧂, до 30), взимку годує з нього. Потрібна рибальня.',req:'ryba'},
- tserkva:{n:'Церква',       ic:'⛪', cost:{w:30,c:30,g:40}, d:'+2 моралі щодня. Свята стають щедрішими.'},
- pasika: {n:'Пасіка',       ic:'🐝', cost:{w:15,g:10},      d:'+3₴/день медом (не взимку).'},
- garm:   {n:'Гарматна башта', ic:'💣', cost:{w:35,c:35,g:30}, d:'Кована гармата на валу. Влучає важким ядром по гурту орди — великий разовий урон, довга перезарядка. Потрібна Зброярня.',req:'kuznya',reqLvl:2},
+ vitryak:{n:'Вітряк',       ic:'🌀', cost:{w:50,c:15},      d:'Поля дають на 50% більше. Меле зерно для пекарні.'},
+ pek:    {n:'Пекарня',      ic:'🍞', cost:{w:25,c:38},      d:'Ланцюг: зерно→борошно→хліб. Щодня −4🌾 → +7₴. Потрібен вітряк.',req:'vitryak'},
+ sol:    {n:'Солильня',     ic:'🧂', cost:{w:32,c:5},       d:'Ланцюг: риба→соління. Влітку відкладає запас (−2🌾 → +3🧂, до 30), взимку годує з нього. Потрібна рибальня.',req:'ryba'},
+ tserkva:{n:'Церква',       ic:'⛪', cost:{w:38,c:52},      d:'+2 моралі щодня. Свята стають щедрішими.'},
+ pasika: {n:'Пасіка',       ic:'🐝', cost:{w:22},           d:'+3₴/день медом (не взимку).'},
+ garm:   {n:'Гарматна башта', ic:'💣', cost:{w:48,c:52},      d:'Кована гармата на валу. Влучає важким ядром по гурту орди — великий разовий урон, довга перезарядка. Потрібна Зброярня.',req:'kuznya',reqLvl:2},
 };
 // Розбудова (рівень 2)
 const UP={
- drov:   {n2:'Пилорама',            cost:{w:10,c:10,g:15}, d2:'Механічна пила — рубає удвічі більше (+6 дерева).'},
- glyn:   {n2:'Цегельня',            cost:{w:10,c:5,g:15},  d2:'Обпалює цеглу — видобуток глини вдвічі (+6).'},
- rud:    {n2:'Домниця',             cost:{w:15,c:10,g:20}, d2:'Сиродутна піч — руди вдвічі (+4).'},
- ryba:   {n2:'Рибний стан',         cost:{w:15,g:15},      d2:'Невід і човни — риби вдвічі (+6).'},
- hata:   {n2:'Біла хата з садком', cost:{w:15,c:15,g:10}, d2:'+6 до люду. Вишневий садок коло хати.'},
- kuznya: {n2:'Зброярня',           cost:{w:25,c:20,g:30}, d2:'+4 оборони. Шаблі й самопали для козаків.'},
- korchma:{n2:'Заїжджий двір',      cost:{w:30,c:20,g:40}, d2:'+6₴/день. Чумаки спиняються частіше (кожні 5 днів).'},
- vezha:  {n2:'Кам’яна вежа',       cost:{w:15,c:30,g:20}, d2:'+5 оборони. Мурована, з гарматкою.'},
+ drov:   {n2:'Пилорама',            cost:{w:20,c:15},      d2:'Механічна пила — рубає удвічі більше (+6 дерева). Відкриває місце для другого лісоруба на ділянці.'},
+ vozov:  {n2:'Велика возовня',      cost:{w:24,c:21},      d2:'Друга стайня з возом — можна найняти другого візника, і добро звозитиметься вдвічі швидше.'},
+ glyn:   {n2:'Цегельня',            cost:{w:20,c:10},      d2:'Обпалює цеглу — видобуток глини вдвічі (+6).'},
+ rud:    {n2:'Домниця',             cost:{w:26,c:19},      d2:'Сиродутна піч — руди вдвічі (+4).'},
+ ryba:   {n2:'Рибний стан',         cost:{w:28},           d2:'Невід і човни — риби вдвічі (+6).'},
+ hata:   {n2:'Біла хата з садком', cost:{w:20,c:20},      d2:'+6 до люду. Вишневий садок коло хати.'},
+ kuznya: {n2:'Зброярня',           cost:{w:36,c:39},      d2:'+4 оборони. Шаблі й самопали для козаків.'},
+ korchma:{n2:'Заїжджий двір',      cost:{w:42,c:38},      d2:'+6₴/день. Чумаки спиняються частіше (кожні 5 днів).'},
+ vezha:  {n2:'Кам’яна вежа',       cost:{w:23,c:42},      d2:'+5 оборони. Мурована, з гарматкою.'},
  pal:    {n2:'Дубовий частокіл',   cost:{w:15,c:5},       d2:'Товщі, просмолені палі. Міцність +4 (разом 8).'},
- vorota: {n2:'Кована брама',       cost:{w:10,c:15,g:10}, d2:'Стулки оковані залізом. Міцність +6 (разом 14).'},
+ vorota: {n2:'Кована брама',       cost:{w:16,c:19},      d2:'Стулки оковані залізом. Міцність +6 (разом 14).'},
 };
 
 // ===== СТАН =====
@@ -177,21 +178,6 @@ function newGame(){
    }}}
  S.b=[{t:'hata',x:CXX-3,y:CYY-3,l:1},{t:'kryn',x:CXX+2,y:CYY+2,l:1},{t:'skl',x:CXX+3,y:CYY-3,l:1}];
  map[CYY-3][CXX-3]=4;map[CYY+2][CXX+2]=4;map[CYY-3][CXX+3]=4;
- // візники з підводами
- if(S.carts)S.carts.forEach(c=>{
-  const dx=c.tx-c.x, moving=Math.abs(dx)+Math.abs(c.ty-c.y)>4, dir=dx<0?-1:1;
-  cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(c.x,c.y+5,11,3,0,0,7);cx.fill();
-  // кінь
-  cx.fillStyle='#6e5236';cx.beginPath();cx.ellipse(c.x+dir*7,c.y,7,4,0,0,7);cx.fill();
-  cx.beginPath();cx.arc(c.x+dir*13,c.y-3,3,0,7);cx.fill();
-  cx.fillRect(c.x+dir*10,c.y+3,2,4);cx.fillRect(c.x+dir*4,c.y+3,2,4);
-  // віз
-  cx.fillStyle='#8a6a42';cx.fillRect(c.x-dir*10,c.y-4,12,7);
-  cx.strokeStyle='#5e4a34';cx.lineWidth=1.5;
-  cx.beginPath();cx.arc(c.x-dir*9,c.y+4,3.5,0,7);cx.arc(c.x-dir*1,c.y+4,3.5,0,7);cx.stroke();cx.lineWidth=1;
-  // вантаж
-  if(c.load>0){cx.fillStyle='#c9b280';for(let i=0;i<Math.min(3,c.load);i++){cx.beginPath();cx.ellipse(c.x-dir*8+i*4,c.y-6,2.5,3,0,0,7);cx.fill();}}
- });
  // гуси біля річки
  S.gus=[];
  for(let y=2;y<MH-2&&S.gus.length<4;y++){const x=riv[y]+2;
@@ -208,7 +194,8 @@ function newGame(){
 }
 const cnt=t=>S.b.filter(b=>b.t===t&&!b.cd).length;
 const cntA=t=>S.b.filter(b=>b.t===t).length;
-const freeWorkers=()=>S.pop-S.b.filter(b=>b.wk).length;
+const cartCap=()=>S.b.reduce((s,b)=>s+(b.t==='vozov'&&!b.cd?1+(b.l===2&&b.wk2?1:0):0),0);
+const freeWorkers=()=>S.pop-S.b.filter(b=>b.wk).length-S.b.filter(b=>b.wk2).length;
 const pileOf=k=>S.b.reduce((s,b)=>s+((b.out&&BT2RES[b.t]===k)?b.out:0),0);
 const roadAt=(px,py)=>{const gx=(px/T)|0,gy=(py/T)|0;return S.b.some(b=>b.t==='road'&&b.x===gx&&b.y===gy);};
 const addRes=(k,a)=>{if(k==='salt')S.salt=Math.min(30,S.salt+a);else if(k==='o')S.o+=a;else S[k]+=a;};
@@ -224,7 +211,7 @@ function chron(t){S.log.unshift('Д.'+S.day+' — '+t);if(S.log.length>24)S.log.
 // ===== ЛЮДИ (ВІЗУАЛ) =====
 function syncVill(){
  const kz=Math.max(0,S.koz-S.away)+S.serd;
- const asg=S.b.filter(b=>b.wk).length;
+ const asg=S.b.filter(b=>b.wk).length+S.b.filter(b=>b.wk2).length;
  const n=Math.min(kz+Math.max(0,S.pop-asg),18);
  while(vill.length<n)vill.push(mkV());
  while(vill.length>n)vill.pop();
@@ -279,6 +266,7 @@ function prodRate(b){
  const R=(amt,res)=>({amt:Math.max(0,Math.round(amt*mk)),res});
  if(b.t==='pole'){
   if(!b.wk||b.fal)return R(0,'f');
+  if(b.gcd>0)return R(0,'f');
   const ferK=(b.fert===undefined?100:b.fert)/100;
   if(se===0)return R((2+xb)*ferK,'f');
   if(se===1)return R((3+xb)*ferK,'f');
@@ -299,7 +287,8 @@ function prodRate(b){
  if(b.t==='drov'){
   if(!b.wk)return{amt:0,res:'w',approx:1};
   const chop=b.l===2?2400:3800, carry=xb?4:3, cycle=chop+2600;
-  return{amt:Math.max(0,Math.round(carry/(cycle/1000)*(DAY/1000)*mk)),res:'w',approx:1};
+  let amt=carry/(cycle/1000)*(DAY/1000)*(b.wk2?2:1);
+  return{amt:Math.max(0,Math.round(amt*mk)),res:'w',approx:1};
  }
  return null;
 }
@@ -318,6 +307,7 @@ function dayTick(){
  S.b.forEach(b=>{
   if(b.cd){b.cd--;
    if(!b.cd){toast(BD[b.t].ic+' '+BD[b.t].n+' — збудовано!');chron(BD[b.t].n+' збудовано.');
+    if(b.t==='pole')b.gcd=2+(Math.random()<.5?0:1); // проростання: 2-3 дні до першого врожаю
     if(WORKT.includes(b.t)&&freeWorkers()>0){b.wk=1;b.wd=0;b.wf=Math.random()<.4;b.wn=nm(b.wf);toast('👤 '+b.wn+' береться до діла.');}}
   }else if(b.ucd){b.ucd--;
    if(!b.ucd){b.l=2;
@@ -325,8 +315,9 @@ function dayTick(){
     if(b.t==='vorota')b.hp=Math.min(14,(b.hp||8)+6);
     toast('⬆️ '+UP[b.t].n2+' — готово!');chron('Розбудовано: '+UP[b.t].n2+'.');}}
  });
- // якщо селян поменшало — знімаємо зайвих робітників
- let over=S.b.filter(b=>b.wk).length-S.pop;
+ // якщо селян поменшало — знімаємо зайвих робітників (спершу других, потім перших)
+ let over=S.b.filter(b=>b.wk).length+S.b.filter(b=>b.wk2).length-S.pop;
+ for(let i=S.b.length-1;i>=0&&over>0;i--)if(S.b[i].wk2){S.b[i].wk2=0;S.b[i].wn2=null;S.b[i].lj2=null;over--;}
  for(let i=S.b.length-1;i>=0&&over>0;i--)if(S.b[i].wk){S.b[i].wk=0;over--;}
  calcNeed();
  const dos=(S.day-1)%SEAS; // день сезону
@@ -347,7 +338,8 @@ function dayTick(){
   if(b.t==='pole'){
    if(b.fert===undefined)b.fert=100;
    const ferK=(b.fert/100);
-   if(!b.fal){
+   if(b.gcd>0)b.gcd--; // проростає — ще не родить
+   else if(!b.fal){
     if(se===0)putCap(b,Math.round((2+xb)*ferK));      // весна: рання городина
     else if(se===1)putCap(b,Math.round((3+xb)*ferK)); // літо: буйна городина
     else if(se===2&&dos>1)putCap(b,Math.round((2+xb)*ferK)); // осінь після жнив: пізня
@@ -359,9 +351,9 @@ function dayTick(){
   else if(b.t==='pasika'&&se!==3)gp+=3+xb;
   else if(b.t==='korchma')gp+=(b.l===2?6:3)+xb;
  });
- // саджанці виростають у ліс; пеньки зрідка самозаростають молодняком
+ // саджанці виростають у ліс за 3-4 дні; пеньки зрідка самозаростають молодняком
  for(let yy=0;yy<MH;yy++)for(let xx=0;xx<MW;xx++){
-  if(map[yy][xx]===6&&Math.random()<.12)map[yy][xx]=2;
+  if(map[yy][xx]===6&&Math.random()<.28)map[yy][xx]=2;
   else if(map[yy][xx]===5&&Math.random()<.01)map[yy][xx]=6;
  }
  // 🌾 ЖНИВА — перший день осені: снопи лягають на лан, поденники звозять
@@ -370,6 +362,7 @@ function dayTick(){
   S.b.forEach(b=>{if(b.t!=='pole'||b.cd)return;
    if(b.fert===undefined)b.fert=100;
    if(b.fal){b.harv=0;return;}
+   if(b.gcd>0){b.harv=0;return;} // ще проростає — нема що жати
    if(!b.wk){toast('⚠️ Лан без робітника — врожай осипався!');b.harv=1;return;}
    const y=Math.round(55*(b.fert/100)*vk*(b.wd>=15?1.1:1));
    b.out=(b.out||0)+y; // жнива понад місткість — усе на лані
@@ -390,7 +383,7 @@ function dayTick(){
  S.g+=Math.round(gp*mk2);
  // ЛОГІСТИКА: добро з куп зноситься до комори (завжди; поденники й візники прискорюють)
  if(cnt('skl')){
-  const boost=Math.max(0,freeWorkers())+cnt('vozov')*2;
+  const boost=Math.max(0,freeWorkers())+cartCap()*2;
   let extra=boost*6;
   const piles=S.b.filter(b=>(b.out||0)>0&&!b.cd).sort((a,b)=>(b.out||0)-(a.out||0));
   piles.forEach(b=>{const mv=Math.min(b.out,4);b.out-=mv;addRes(BT2RES[b.t]||'f',mv);});
@@ -457,7 +450,12 @@ function dayTick(){
    if(Math.random()<.6){S.pop=Math.max(0,S.pop-1);S.charmP=1;chron('Голод забрав людину.');toast('💀 Голод забрав людину… Подбай про їжу!');}
    else toast('⚠️ Комори порожні! Люд голодує.');}
  }else if(S.f>(S.pop+S.koz+S.serd)&&S.pop+S.koz<popMax()&&Math.random()<.45*(1-S.taxH/100*0.6)){
-  S.pop++;toast('👶 На хутір прибула нова душа. Люду: '+(S.pop+S.koz));
+  const room=popMax()-(S.pop+S.koz), fam=Math.min(room,2+(Math.random()<.5?1:0));
+  S.pop+=fam;
+  let msg=fam>1?'👨‍👩‍👧 На хутір прибула родина ('+fam+' душі) — прочули про хліб і землю. Люду: '+(S.pop+S.koz):'👤 На хутір прибула нова душа. Люду: '+(S.pop+S.koz);
+  if(fam>1&&cnt('tserkva')&&Math.random()<.35){const cf=Math.random()<.5;S.fam.push({nm:nm(cf),age:0,f:cf});msg+=' З ними й малеча.';}
+  toast(msg);
+  chron(fam>1?'Прибула родина ('+fam+' душі).':'Прибула нова душа.');
  }
  // шептуха приходить після біди
  if(S.charmP){S.charmP=0;S.charm=1;S.mor=Math.min(100,S.mor+6);
@@ -850,6 +848,18 @@ function modal(h,p,btns){$('mbox').innerHTML='<h2>'+h+'</h2><p>'+p+'</p><div cla
  btns.filter(Boolean).forEach(([t,f])=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bx.append(b);});
  $('modal').style.display='flex';paused=true;}
 function hideModal(){$('modal').style.display='none';if(!S.over&&!S.battle&&!manualPause)paused=false;}
+function demolish(bb){
+ if(S.battle){toast('Не під час бою!');return;}
+ const d=BD[bb.t], sz=(d&&d.sz)||1;
+ if(!d||!d.road)for(let dy=0;dy<sz;dy++)for(let dx=0;dx<sz;dx++){
+  const mx=bb.x+dx,my=bb.y+dy;
+  if(map[my]&&map[my][mx]===4)map[my][mx]=0;
+ }
+ S.b.splice(S.b.indexOf(bb),1);
+ toast('💥 '+(d?d.n:'Будівля')+' знесена.');
+ chron((d?d.n:'Будівля')+' знесена.');
+ TCKEY=-1;hideModal();syncVill();renderPanel();
+}
 function closePanels(){document.querySelectorAll('.panel').forEach(p=>p.style.display='none');document.querySelectorAll('#nav button').forEach(b=>b.classList.remove('on'));panel=null;}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
  const p=b.dataset.p;
@@ -857,9 +867,10 @@ document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
  if(panel===p){closePanels();return;}
  closePanels();panel=p;b.classList.add('on');$('p_'+p).style.display='block';renderPanel();
 });
-function costStr(c){let s=[];if(c.g)s.push(c.g+'🪙');if(c.w)s.push(c.w+'🪵');if(c.c)s.push(c.c+'🧱');return s.join(' ');}
-function canPay(c){return S.g>=(c.g||0)&&S.w>=(c.w||0)&&S.c>=(c.c||0);}
-function pay(c){S.g-=c.g||0;S.w-=c.w||0;S.c-=c.c||0;}
+const COSTIC={g:'🪙',w:'🪵',c:'🧱',f:'🌾'};
+function costStr(c){return Object.keys(c).map(k=>c[k]+(COSTIC[k]||'')).join(' ');}
+function canPay(c){return Object.keys(c).every(k=>S[k]>=c[k]);}
+function pay(c){Object.keys(c).forEach(k=>{S[k]-=c[k];});}
 
 function renderPanel(){
  if(!panel)return;
@@ -891,7 +902,7 @@ function renderPanel(){
    toast('🤝 Толока! Все село з піснями добудувало '+done+' будов. Мораль +5.');
    renderPanel();};
   $('blist').querySelectorAll('button[data-b]').forEach(bt=>bt.onclick=()=>{buildSel=bt.dataset.b;closePanels();
-   $('hint').style.display='block';$('hint').textContent='Тицьни на вільну траву'+(BD[buildSel].water?' біля річки':'')+(buildSel==='drov'?' КОЛО ЛІСУ (ділянка 7×7)':'')+', щоб поставити: '+BD[buildSel].n+' (кнопка меню — скасувати)';
+   $('hint').style.display='block';$('hint').textContent='Тицьни на вільну траву'+(BD[buildSel].water?' біля річки':'')+(buildSel==='drov'?' КОЛО ЛІСУ (ділянка 11×11)':'')+', щоб поставити: '+BD[buildSel].n+' (кнопка меню — скасувати)';
    const rb=$('rot');
    if(buildSel==='pal'||buildSel==='vorota'){BDIR=0;rb.style.display='block';rb.textContent='↻ Стіна: ↔';
     rb.onclick=()=>{BDIR=BDIR?0:1;rb.textContent='↻ Стіна: '+(BDIR?'↕':'↔');};}
@@ -903,7 +914,7 @@ function renderPanel(){
   const asg=S.b.filter(b=>b.wk).length;
   let h=
    '<div class="row"><div class="nm"><b>Селяни: '+S.pop+(S.fam&&S.fam.length?' · 🧒 дітей: '+S.fam.length:'')+'</b><span>Робочі руки хутора'+(cnt('tserkva')?'. У родинах народжуються діти (виростають за кілька днів)':'. Постав церкву — заведуться родини')+'</span></div></div>'+
-   (cnt('vozov')?'<div class="row"><div class="nm"><b>🛒 Візники: '+cnt('vozov')+'</b><span>Возять добро з далеких виробництв возами по 6</span></div></div>':'')+
+   (cnt('vozov')?'<div class="row"><div class="nm"><b>🛒 Візники: '+cartCap()+'</b><span>Возять добро з далеких виробництв возами по 6</span></div></div>':'')+
    (S.guards>0?'<div class="row"><div class="nm"><b>🛡 Вартові: '+S.guards+'</b><span>Козаки на вежах — бачать набіг за 2 дні</span></div></div>':'')+
    '<div class="row"><div class="nm"><b>⚒️ Робітники: '+asg+' з '+S.need+' місць · поденників: '+freeWorkers()+'</b><span>'+
     (asg<S.need?'⚠️ Частина будівель стоїть! Тапни по будівлі й постав робітника.':freeWorkers()>0?'Всі будівлі працюють, поденники носять урожай до комори.':'⚠️ Поденників нема — врожай нема кому носити, виробіток −20%!')+
@@ -1014,7 +1025,7 @@ function renderPanel(){
    '<div class="row"><div class="nm"><b>Хутір</b><span>Українське село: будуй мазанки, годуй люд, тримай оборону від чамбулів і зустрічай чумаків. Рік = 40 днів, день ≈ 8 секунд.</span></div></div>'+
    '<div class="row"><div class="nm"><b>💾 Зберегти гру</b><span>Скопіюй код і збережи. Потім «Завантажити» — встав його.</span></div><button class="btn" id="sav">Зберегти</button></div>'+
    '<div class="row"><div class="nm"><b>📂 Завантажити</b><span>Встав збережений код і віднови хутір.</span></div><button class="btn alt" id="lod">Завантажити</button></div>'+
-   '<div class="row"><div class="nm"><b>Порада</b><span>Село виживе й без корчми: у кожної хати свій город, а базар дає гроші від продажу харчу люду. Возовня дає візника (возить з далеких місць возами по 6). Дороги з каменю прискорюють усіх удвічі. Ворота міцніші за частокіл. Комора — поденники зноситимуть туди все добро (без неї воно лежить коло виробництв і не рахується). Дроворуб рубає ліс і лишає пеньки — засаджуй новий. Глинище й рудню став на покладах біля річки. Взимку хати треба топити ('+'дрова щодня), а вовки лізуть до хліва. Частокіл і ворота можна розбудувати — міцніші стіни тримають орду довше. Гармата (потрібна Зброярня) б’є важко, та рідко. У «Раді» — податки, мито й дипломатія з сусідами: дружба відкриває вигідну торгову угоду, а ворожнеча — наскоки. Робітники — тапом по будівлі; з досвідом (15 дн.) дають більше.</span></div></div>'+
+   '<div class="row"><div class="nm"><b>Порада</b><span>Село виживе й без корчми: у кожної хати свій город, а базар дає гроші від продажу харчу люду. Возовня дає візника (возить з далеких місць возами по 6). Дороги з каменю прискорюють усіх удвічі. Ворота міцніші за частокіл. Комора — поденники зноситимуть туди все добро (без неї воно лежить коло виробництв і не рахується). Дроворуб рубає ліс під корінь, звільняючи землю під забудову, і сам підсаджує новий молодняк. Глинище й рудню став на покладах біля річки. Взимку хати треба топити ('+'дрова щодня), а вовки лізуть до хліва. Частокіл і ворота можна розбудувати — міцніші стіни тримають орду довше. Гармата (потрібна Зброярня) б’є важко, та рідко. У «Раді» — податки, мито й дипломатія з сусідами: дружба відкриває вигідну торгову угоду, а ворожнеча — наскоки. Робітники — тапом по будівлі; з досвідом (15 дн.) дають більше.</span></div></div>'+
    '<div class="row"><div class="nm"><b>Нова гра</b><span>Почати відбудову спочатку</span></div><button class="btn alt" id="rst">Заново</button></div>'+
    '<div class="row"><div class="nm"><b>📖 Літопис хутора</b><span>Писар занотовує все важливе</span></div></div>';
   h+=S.log.length?S.log.map(l=>'<div class="chron">'+l+'</div>').join(''):'<div class="chron">Літопис порожній.</div>';
@@ -1147,7 +1158,7 @@ function tap(sx,sy){
   if(b.road){S.b.push({t:'road',x,y,l:1,cd:0});buildSel=null;$('hint').style.display='none';
    if(!S._rdtip){S._rdtip=1;toast('🧱 Дорога прокладена — тапай далі, щоб тягнути шлях.');buildSel='road';$('hint').style.display='block';$('hint').textContent='Клади дорогу далі, або меню — скасувати.';}
    return;}
-  const days=((b.cost.g||0)+(b.cost.w||0)+(b.cost.c||0))>=50?2:1;
+  const days=Object.values(b.cost).reduce((s,v)=>s+v,0)>=50?2:1;
   const nb={t:buildSel,x,y,l:1,cd:days,wk:0};
   if(buildSel==='pal'){nb.hp=4;nb.dir=BDIR;}
   if(buildSel==='vorota'){nb.hp=8;nb.dir=BDIR;}
@@ -1168,22 +1179,49 @@ function tap(sx,sy){
   modal('🛡 '+(bb.l===2?'Дубовий частокіл':'Частокіл'),'Міцність: <b>'+bb.hp+' / '+maxHp+'</b>.'+(bb.hp<maxHp?' Палі порубані — залатай, поки орда не вернулась.':' Стоїть міцно.')+(bb.l===1?'<br><br>⬆️ <b>Розбудова: '+UP.pal.n2+'</b> (1 день)<br>'+UP.pal.d2:''),[
    bb.hp<maxHp?['🔧 Полагодити '+(maxHp-bb.hp)+'🪵',()=>{const need=maxHp-bb.hp;if(S.w>=need){S.w-=need;bb.hp=maxHp;toast('🔧 Частокіл залатано.');}else toast('Бракує дерева.');hideModal();}]:null,
    bb.l===1?['⬆️ '+costStr(UP.pal.cost),()=>{if(!canPay(UP.pal.cost)){toast('Бракує ресурсів: '+costStr(UP.pal.cost));return;}pay(UP.pal.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
+   ['💥 Знести',()=>demolish(bb)],
    ['Гаразд',hideModal]]);return;}
  if(bb.t==='vorota'){
   const maxHp=bb.l===2?14:8;
   modal('🚪 '+(bb.l===2?'Кована брама':'Ворота'),'Міцність: <b>'+bb.hp+' / '+maxHp+'</b>.'+(bb.hp<maxHp/2?' Стулки розбиті — латай, поки орда не вернулась.':' Стоять міцно.')+(bb.l===1?'<br><br>⬆️ <b>Розбудова: '+UP.vorota.n2+'</b> (1 день)<br>'+UP.vorota.d2:''),[
    bb.hp<maxHp?['🔧 Полагодити '+(maxHp-bb.hp)+'🪵',()=>{const need=maxHp-bb.hp;if(S.w>=need){S.w-=need;bb.hp=maxHp;toast('🔧 Ворота залатано.');}else toast('Бракує дерева.');hideModal();}]:null,
    bb.l===1?['⬆️ '+costStr(UP.vorota.cost),()=>{if(!canPay(UP.vorota.cost)){toast('Бракує ресурсів: '+costStr(UP.vorota.cost));return;}pay(UP.vorota.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
+   ['💥 Знести',()=>demolish(bb)],
    ['Гаразд',hideModal]]);return;}
  const d=BD[bb.t], u=UP[bb.t];
  if(bb.t==='drov'){
   const trees=ljCount(bb,'tree'), saps=ljCount(bb,'sap');
-  const stTxt={seek:'шукає роботу',go_chop:'іде до дерева',chop:'рубає',go_plant:'іде садити',plant:'садить саджанець',carry:'несе колоду додому',rest:'перепочиває'}[bb.lj?bb.lj.st:'seek']||'збирається';
-  modal('🪓 Хата лісоруба','Ділянка (рамка на мапі): дерев <b>'+trees+'</b>, саджанців <b>'+saps+'</b>.'+
-   '<br>Коли дерев мало — лісоруб сам сіє насіння з гілок зрубаних і жде, поки виросте.'+
-   (bb.wk?'<br><br>👤 <b>'+(bb.wn||'Лісоруб')+'</b> зараз: <i>'+stTxt+'</i>.'+((bb.out||0)>0?' У купі: '+bb.out+'🪵.':''):'<br><br>⚠️ Без робітника — ділянка стоїть.'),[
-   bb.wk?['Зняти '+(bb.wn||''),()=>{bb.wk=0;bb.wd=0;bb.wn=null;bb.lj=null;hideModal();}]:
+  const stName={seek:'шукає роботу',go_chop:'іде до дерева',chop:'рубає',go_plant:'іде садити',plant:'садить саджанець',carry:'несе колоду додому',rest:'перепочиває'};
+  const stTxt=(stName[bb.lj?bb.lj.st:'seek']||'збирається');
+  const stTxt2=(stName[bb.lj2?bb.lj2.st:'seek']||'збирається');
+  modal('🪓 '+(bb.l===2?u.n2:'Хата лісоруба'),'Ділянка (рамка на мапі): дерев <b>'+trees+'</b>, саджанців <b>'+saps+'</b>.'+
+   '<br>Лісоруб засаджує саджанцями всю вільну землю ділянки (виростають у дерева за 3-4 дні) і рубає, коли дерев побільшає.'+
+   (bb.wk?'<br><br>👤 <b>'+(bb.wn||'Лісоруб')+'</b> зараз: <i>'+stTxt+'</i>.':'<br><br>⚠️ Без робітника — ділянка стоїть.')+
+   (bb.wk2?'<br>👤 <b>'+(bb.wn2||'Другий лісоруб')+'</b> зараз: <i>'+stTxt2+'</i>.':(bb.l===2?'<br>Можна найняти другого лісоруба на ту саму ділянку.':''))+
+   ((bb.out||0)>0?'<br>У купі: '+bb.out+'🪵.':'')+
+   (bb.l===1?'<br><br>⬆️ <b>Розбудова: '+u.n2+'</b> (1 день)<br>'+u.d2:''),[
+   bb.l===1?['⬆️ '+costStr(u.cost),()=>{
+     if(!canPay(u.cost)){toast('Бракує ресурсів: '+costStr(u.cost));return;}
+     pay(u.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
+   bb.wk?['Зняти '+(bb.wn||''),()=>{bb.wk=0;bb.wd=0;bb.wn=null;bb.lj=null;bb.wk2=0;bb.wn2=null;bb.lj2=null;hideModal();}]:
         ['👤 Поставити',()=>{if(freeWorkers()>0){bb.wk=1;bb.wd=0;bb.wf=Math.random()<.4;bb.wn=nm(bb.wf);toast('🪓 '+bb.wn+' береться за сокиру!');hideModal();}else toast('Нема вільних рук!');}],
+   bb.l===2&&bb.wk?(bb.wk2?['Зняти '+(bb.wn2||''),()=>{bb.wk2=0;bb.wn2=null;bb.lj2=null;hideModal();}]:
+     ['👤 Найняти другого',()=>{if(freeWorkers()>0){bb.wk2=1;bb.wf2=Math.random()<.4;bb.wn2=nm(bb.wf2);toast('🪓 '+bb.wn2+' береться до другої сокири!');hideModal();}else toast('Нема вільних рук!');}]):null,
+   ['💥 Знести',()=>demolish(bb)],
+   ['Гаразд',hideModal]]);
+  return;
+ }
+ if(bb.t==='vozov'){
+  const carts=1+(bb.l===2&&bb.wk2?1:0);
+  modal('🛒 '+(bb.l===2?u.n2:'Возовня'),'Візник із возом сам возить добро з ДАЛЕКИХ виробництв (6 за раз). Возів зараз: <b>'+carts+'</b>.'+
+   (bb.wk2?'<br><br>👤 <b>'+(bb.wn2||'Другий візник')+'</b> — на другому возі.':(bb.l===2?'<br><br>Можна найняти другого візника — ще один віз.':''))+
+   (bb.l===1?'<br><br>⬆️ <b>Розбудова: '+u.n2+'</b> (1 день)<br>'+u.d2:''),[
+   bb.l===1?['⬆️ '+costStr(u.cost),()=>{
+     if(!canPay(u.cost)){toast('Бракує ресурсів: '+costStr(u.cost));return;}
+     pay(u.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
+   bb.l===2?(bb.wk2?['Зняти '+(bb.wn2||'')+' з воза',()=>{bb.wk2=0;bb.wn2=null;hideModal();}]:
+     ['👤 Найняти другого візника',()=>{if(freeWorkers()>0){bb.wk2=1;bb.wf2=Math.random()<.4;bb.wn2=nm(bb.wf2);toast('🛒 '+bb.wn2+' сідає на другий віз!');hideModal();}else toast('Нема вільних рук!');}]):null,
+   ['💥 Знести',()=>demolish(bb)],
    ['Гаразд',hideModal]]);
   return;
  }
@@ -1191,11 +1229,12 @@ function tap(sx,sy){
   if(bb.fert===undefined)bb.fert=100;
   const ft=bb.fert>=75?'добра':bb.fert>=45?'втомлена':'виснажена';
   modal('🌾 Поле','Родючість: <b>'+bb.fert+'%</b> ('+ft+').'+
-   (bb.fal?'<br><br>🌿 <b>Під паром</b> — відпочиває, навесні +40% родючості.':'<br><br>Засіяне. Городина влітку, жнива восени. Кожні жнива виснажують землю на 25%.')+
+   (bb.fal?'<br><br>🌿 <b>Під паром</b> — відпочиває, навесні +40% родючості.':(bb.gcd>0?'<br><br>🌱 <b>Проростає</b> — ще '+bb.gcd+' дн. до врожаю.':'<br><br>Засіяне. Городина влітку, жнива восени. Кожні жнива виснажують землю на 25%.'))+
    (bb.wk?'<br><br>👤 Порає: <b>'+(bb.wn||'селянин')+'</b>'+(bb.wd>=15?' ⭐':''):'<br><br>⚠️ <b>Без робітника</b> — жнива пропадуть! Вільних рук: '+freeWorkers())+rateStr(bb),[
-   [bb.fal?'🌱 Засіяти знов':'🌿 Лишити під пар',()=>{bb.fal=!bb.fal;toast(bb.fal?'🌿 Лан під паром — земля відпочине.':'🌱 Лан знову засіяно.');hideModal();}],
+   [bb.fal?'🌱 Засіяти знов':'🌿 Лишити під пар',()=>{const wasFal=bb.fal;bb.fal=!bb.fal;if(wasFal)bb.gcd=2+(Math.random()<.5?0:1);toast(bb.fal?'🌿 Лан під паром — земля відпочине.':'🌱 Лан знову засіяно.');hideModal();}],
    bb.wk?['Зняти '+(bb.wn||''),()=>{bb.wk=0;bb.wd=0;bb.wn=null;hideModal();}]:
         ['👤 Поставити',()=>{if(freeWorkers()>0){bb.wk=1;bb.wd=0;bb.wf=Math.random()<.4;bb.wn=nm(bb.wf);toast('👤 '+bb.wn+' порає лан!');hideModal();}else toast('Нема вільних рук!');}],
+   ['💥 Знести',()=>demolish(bb)],
    ['Гаразд',hideModal]]);
   return;
  }
@@ -1212,10 +1251,11 @@ function tap(sx,sy){
      pay(u.cost);bb.ucd=1;
      toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}],
    wkBtn,
+   ['💥 Знести',()=>demolish(bb)],
    ['Гаразд',hideModal]]);
  }else{
   const nm=u&&bb.l===2?u.n2:d.n, ds=(u&&bb.l===2?u.d2:d.d)+wkTxt;
-  modal(d.ic+' '+nm,ds,[wkBtn,['Гаразд',hideModal]]);
+  modal(d.ic+' '+nm,ds,[wkBtn,['💥 Знести',()=>demolish(bb)],['Гаразд',hideModal]]);
  }
 }
 
@@ -1325,7 +1365,8 @@ function draw(t){
   if(b.t==='drov'){
    cx.strokeStyle='rgba(160,200,120,.28)';cx.setLineDash([5,5]);
    cx.strokeRect((b.x-LJR)*T,(b.y-LJR)*T,(LJR*2+1)*T,(LJR*2+1)*T);cx.setLineDash([]);
-   if(b.wk&&!b.cd)drawLJ(b,t);
+   if(b.wk&&!b.cd)drawLJ(b,t,'lj');
+   if(b.wk2&&!b.cd)drawLJ(b,t,'lj2');
   }else if(GCFG[b.t]){
    if(b.wk&&!b.cd)drawGJ(b,t);
   }else workerAt(b,t);
@@ -1379,20 +1420,7 @@ function draw(t){
  // кобзар біля криниці
  if(S.kobzar>0){const k=S.b.find(b=>b.t==='kryn');if(k)kobzar(k.x*T-14,k.y*T+22,t);}
  // візники з підводами
- if(S.carts)S.carts.forEach(c=>{
-  const dx=c.tx-c.x, moving=Math.abs(dx)+Math.abs(c.ty-c.y)>4, dir=dx<0?-1:1;
-  cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(c.x,c.y+5,11,3,0,0,7);cx.fill();
-  // кінь
-  cx.fillStyle='#6e5236';cx.beginPath();cx.ellipse(c.x+dir*7,c.y,7,4,0,0,7);cx.fill();
-  cx.beginPath();cx.arc(c.x+dir*13,c.y-3,3,0,7);cx.fill();
-  cx.fillRect(c.x+dir*10,c.y+3,2,4);cx.fillRect(c.x+dir*4,c.y+3,2,4);
-  // віз
-  cx.fillStyle='#8a6a42';cx.fillRect(c.x-dir*10,c.y-4,12,7);
-  cx.strokeStyle='#5e4a34';cx.lineWidth=1.5;
-  cx.beginPath();cx.arc(c.x-dir*9,c.y+4,3.5,0,7);cx.arc(c.x-dir*1,c.y+4,3.5,0,7);cx.stroke();cx.lineWidth=1;
-  // вантаж
-  if(c.load>0){cx.fillStyle='#c9b280';for(let i=0;i<Math.min(3,c.load);i++){cx.beginPath();cx.ellipse(c.x-dir*8+i*4,c.y-6,2.5,3,0,0,7);cx.fill();}}
- });
+ if(S.carts)S.carts.forEach(c=>drawCart(c,t));
  // гуси біля річки
  S.gus.forEach(g=>{
   const wx=Math.sin(t/700+g.ph)*8, hy=Math.abs(Math.sin(t/300+g.ph))>0.8?1:0;
@@ -2175,11 +2203,12 @@ function minimap(){
 }
 
 // ===== ЖИВИЙ ЛІСОРУБ =====
-const LJR=3; // радіус ділянки (клітинок)
-function ljScan(b,kind){ // найближча клітинка типу kind у ділянці
+const LJR=5; // радіус ділянки (клітинок)
+function ljScan(b,kind,ex){ // найближча клітинка типу kind у ділянці; ex — тайл (ціль другого робітника), який пропускаємо
  let bx=-1,by=-1,bd=99;
  for(let yy=Math.max(0,b.y-LJR);yy<=Math.min(MH-1,b.y+LJR);yy++)
   for(let xx=Math.max(0,b.x-LJR);xx<=Math.min(MW-1,b.x+LJR);xx++){
+   if(ex&&ex.x===xx&&ex.y===yy)continue;
    let ok=false;
    if(kind==='tree')ok=map[yy][xx]===2;
    else if(kind==='plant')ok=map[yy][xx]===5||(map[yy][xx]===0&&dec[yy][xx]!==3&&dec[yy][xx]!==4);
@@ -2194,22 +2223,24 @@ function ljCount(b,kind){
    if((kind==='tree'&&map[yy][xx]===2)||(kind==='sap'&&map[yy][xx]===6))n++;
  return n;
 }
-function updateLJ(b,dt,t){
- if(!b.lj)b.lj={x:b.x*T+T/2,y:b.y*T+T+4,st:'seek',tm:0,carry:0};
- const L=b.lj, hx=b.x*T+T/2, hy=b.y*T+T+4;
+function updateLJ(b,dt,t,key){
+ key=key||'lj';
+ if(!b[key])b[key]={x:b.x*T+T/2+(key==='lj2'?12:0),y:b.y*T+T+4,st:'seek',tm:0,carry:0};
+ const L=b[key], hx=b.x*T+T/2+(key==='lj2'?12:0), hy=b.y*T+T+4;
+ const other=key==='lj'?b.lj2:b.lj;
+ const ex=(other&&(other.st==='go_chop'||other.st==='chop'||other.st==='go_plant'||other.st==='plant'))?other.tg:null;
  const spd=(roadAt(L.x,L.y)?2.2:1.3)*(dt/16)*(b.l===2?1.3:1);
  const goTo=(tx,ty)=>{const d=Math.hypot(tx-L.x,ty-L.y);
   if(d<5)return true;
   L.x+=(tx-L.x)/d*spd;L.y+=(ty-L.y)/d*spd;return false;};
  switch(L.st){
   case 'seek':{
-   const trees=ljCount(b,'tree'), saps=ljCount(b,'sap');
-   if(trees>=4){const tg=ljScan(b,'tree');if(tg){L.tg=tg;L.st='go_chop';}else L.st='rest';}
-   else if(saps<8){const tg=ljScan(b,'plant');if(tg){L.tg=tg;L.st='go_plant';}
-    else if(trees>0){const tg2=ljScan(b,'tree');if(tg2){L.tg=tg2;L.st='go_chop';}else L.st='rest';}
+   const trees=ljCount(b,'tree');
+   if(trees>=4){const tg=ljScan(b,'tree',ex);if(tg){L.tg=tg;L.st='go_chop';}else L.st='rest';}
+   else{const tg=ljScan(b,'plant',ex); // засаджує кожну вільну клітинку ділянки, без ліміту
+    if(tg){L.tg=tg;L.st='go_plant';}
+    else if(trees>0){const tg2=ljScan(b,'tree',ex);if(tg2){L.tg=tg2;L.st='go_chop';}else L.st='rest';}
     else L.st='rest';}
-   else if(trees>0){const tg=ljScan(b,'tree');if(tg){L.tg=tg;L.st='go_chop';}else L.st='rest';}
-   else L.st='rest'; // чекає, поки саджанці виростуть
    L.tm=0;break;}
   case 'go_chop':
    if(!L.tg||map[L.tg.y][L.tg.x]!==2){L.st='seek';break;}
@@ -2218,8 +2249,8 @@ function updateLJ(b,dt,t){
   case 'chop':
    if(!L.tg||map[L.tg.y][L.tg.x]!==2){L.st='seek';break;}
    L.tm-=dt;
-   if(L.tm<=0){ // дерево впало!
-    map[L.tg.y][L.tg.x]=5;
+   if(L.tm<=0){ // дерево впало разом з коренем — місце звільнене під траву
+    map[L.tg.y][L.tg.x]=0;dec[L.tg.y][L.tg.x]=0;
     L.carry=(b.wd>=15?4:3);
     L.st='carry';
    }
@@ -2244,10 +2275,11 @@ function updateLJ(b,dt,t){
    break;
  }
 }
-function drawLJ(b,t){
- if(!b.lj)return;
- const L=b.lj, mv=L.st==='go_chop'||L.st==='go_plant'||L.st==='carry';
- peep({x:L.x,y:L.y,k:false,f:!!b.wf,mv,ch:false},t);
+function drawLJ(b,t,key){
+ key=key||'lj';
+ if(!b[key])return;
+ const L=b[key], mv=L.st==='go_chop'||L.st==='go_plant'||L.st==='carry';
+ peep({x:L.x,y:L.y,k:false,f:key==='lj2'?!!b.wf2:!!b.wf,mv,ch:false},t);
  if(L.st==='chop'){ // замах сокирою + тріски
   const sw=Math.sin(t/130);
   cx.save();cx.translate(L.x+3,L.y-7);cx.rotate(-1+Math.abs(sw)*1.3);
@@ -2337,7 +2369,7 @@ function drawGJ(b,t){
 
 // ===== ВІЗНИКИ =====
 function syncCarts(){
- const n=cnt('vozov');
+ const n=cartCap();
  if(!S.carts)S.carts=[];
  while(S.carts.length<n){const k=S.b.find(b=>b.t==='kryn');S.carts.push({x:k.x*T,y:k.y*T,tx:0,ty:0,job:null,load:0,wt:0});}
  while(S.carts.length>n)S.carts.pop();
@@ -2361,6 +2393,20 @@ function updateCart(c,dt,t){
   c.job.b.out-=take;c.load=take;c.rk=BT2RES[c.job.b.t]||'f';c.job.ph=1;
   c.tx=skl.x*T+T/2;c.ty=skl.y*T+T;
  }else{addRes(c.rk,c.load);c.load=0;c.job=null;}
+}
+function drawCart(c,t){
+ const dx=c.tx-c.x, moving=Math.abs(dx)+Math.abs(c.ty-c.y)>4, dir=dx<0?-1:1;
+ cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(c.x,c.y+5,11,3,0,0,7);cx.fill();
+ // кінь
+ cx.fillStyle='#6e5236';cx.beginPath();cx.ellipse(c.x+dir*7,c.y,7,4,0,0,7);cx.fill();
+ cx.beginPath();cx.arc(c.x+dir*13,c.y-3,3,0,7);cx.fill();
+ cx.fillRect(c.x+dir*10,c.y+3,2,4);cx.fillRect(c.x+dir*4,c.y+3,2,4);
+ // віз
+ cx.fillStyle='#8a6a42';cx.fillRect(c.x-dir*10,c.y-4,12,7);
+ cx.strokeStyle='#5e4a34';cx.lineWidth=1.5;
+ cx.beginPath();cx.arc(c.x-dir*9,c.y+4,3.5,0,7);cx.arc(c.x-dir*1,c.y+4,3.5,0,7);cx.stroke();cx.lineWidth=1;
+ // вантаж
+ if(c.load>0){cx.fillStyle='#c9b280';for(let i=0;i<Math.min(3,c.load);i++){cx.beginPath();cx.ellipse(c.x-dir*8+i*4,c.y-6,2.5,3,0,0,7);cx.fill();}}
 }
 
 // ===== СІМ'Ї =====
@@ -2432,9 +2478,13 @@ function loop(t){
  if(S.battle)simBattle(dt,t);
  else if(S.carts)S.carts.forEach(c=>updateCart(c,dt,t));
  if(!S.battle&&!paused)S.b.forEach(b=>{
-  if(!b.wk||b.cd||b.ucd)return;
-  if(b.t==='drov')updateLJ(b,dt,t);
-  else if(GCFG[b.t])updateGJ(b,dt,t);
+  if(b.cd||b.ucd)return;
+  if(b.t==='drov'){
+   if(b.wk)updateLJ(b,dt,t,'lj');
+   if(b.wk2)updateLJ(b,dt,t,'lj2');
+  }else if(GCFG[b.t]){
+   if(b.wk)updateGJ(b,dt,t);
+  }
  });
  draw(t);topbar();
  requestAnimationFrame(loop);
