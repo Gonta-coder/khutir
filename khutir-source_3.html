@@ -866,7 +866,11 @@ function renderPanel(){
    '<div class="row"><div class="nm"><b>Козаки: '+S.koz+(S.away?' (у поході: '+S.away+')':'')+'</b><span>Свої, з вишколу. +1 оборони, не працюють у полі</span></div>'+
    (cnt('kuznya')?'<button class="btn" id="trn" '+(S.g>=10&&S.f>=5&&S.arm>=1&&S.pop>1?'':'disabled')+'>Вишкіл 10🪙 5🌾 1⚔</button>':'<span style="color:#cbb98f;font-size:11px">Потрібна кузня</span>')+'</div>'+
    '<div class="row"><div class="nm"><b>Сердюки з рушницями: '+S.serd+'</b><span>+1 оборони, у бою стріляють ЗДАЛЕКУ (5 клітин). Платня 1₴/день. Після поразки частина тікає</span></div>'+
-   (cnt('korchma')?'<button class="btn" id="hir" '+(S.g>=25?'':'disabled')+'>Найняти 25🪙</button>'+(S.serd?'<button class="btn alt" id="dis">−1</button>':''):'<span style="color:#cbb98f;font-size:11px">Потрібна корчма</span>')+'</div>';
+   (cnt('korchma')?'<button class="btn" id="hir" '+(S.g>=25?'':'disabled')+'>Найняти 25🪙</button>'+(S.serd?'<button class="btn alt" id="dis">−1</button>':''):'<span style="color:#cbb98f;font-size:11px">Потрібна корчма</span>')+'</div>'+
+   '<div class="row"><div class="nm"><b>🏹 Стрільці: '+S.strl+'</b><span>Дешева рання оборона — б’ють здалеку, зброя з кузні не потрібна.</span></div>'+
+   (cnt('kuznya')?'<button class="btn" id="trs" '+(S.g>=12&&S.f>=3&&S.pop>1?'':'disabled')+'>Вишкіл 12🪙 3🌾</button>':'<span style="color:#cbb98f;font-size:11px">Потрібна кузня</span>')+'</div>'+
+   (S.raidsWon>=3?'<div class="row"><div class="nm"><b>🎖 Вишкіл ІІ</b><span>'+(S.vet?'Вивчено — усі захисники б’ють на +1 сильніше.':'Досвід відбитих набігів гартує військо — постійний +1 урону всім захисникам у бою.')+'</span></div>'+
+    (S.vet?'<span class="done">Є ✓</span>':'<button class="btn alt" id="vetb" '+(S.g>=60&&S.w>=20?'':'disabled')+'>Вивчити 60🪙 20🪵</button>')+'</div>':'');
   if(S.allDone)h+='<div class="row"><div class="nm"><b>🐎 Похід у степ</b><span>'+
    (S.away?'Козаки повернуться на день '+S.awayDay:'Відправити всіх, крім 2 вартових, по здобич на 3 дні. Ризик — але й слава!')+
    '</span></div>'+(S.away?'':'<button class="btn alt" id="phd" '+(S.koz>=5?'':'disabled')+'>Вирушити ('+Math.max(0,S.koz-2)+')</button>')+'</div>';
@@ -876,6 +880,8 @@ function renderPanel(){
   const t=$('trn');if(t)t.onclick=()=>{S.g-=10;S.f-=5;S.arm--;S.pop--;S.koz++;toast('🪖 Селянин узяв шаблю і став козаком! Оборона: '+defTot());syncVill();renderPanel();};
   const hr=$('hir');if(hr)hr.onclick=()=>{S.g-=25;S.serd++;chron('Найнято сердюка.');toast('🗡 Сердюк став на службу! Оборона: '+defTot());syncVill();renderPanel();};
   const ds=$('dis');if(ds)ds.onclick=()=>{S.serd--;toast('Сердюка розраховано.');syncVill();renderPanel();};
+  const trs=$('trs');if(trs)trs.onclick=()=>{S.g-=12;S.f-=3;S.pop--;S.strl++;toast('🏹 Селянин узяв лук і став стрільцем! Оборона: '+defTot());syncVill();renderPanel();};
+  const vb=$('vetb');if(vb)vb.onclick=()=>{S.g-=60;S.w-=20;S.vet=1;chron('Вишкіл ІІ вивчено.');toast('🎖 Військо гартоване! +1 урону всім захисникам назавжди.');renderPanel();};
   const p=$('phd');if(p)p.onclick=()=>{pohidStart();};
  }
  if(panel==='quest'){
@@ -912,12 +918,54 @@ function renderPanel(){
   H('ba',()=>{S.g-=p.ba;S.arm+=1;});
   }
  }
+ if(panel==='council'){
+  const taxTiers=[0,10,20,30], dutyTiers=[0,5,10,15];
+  const eaters2=S.pop+S.koz+S.serd, estIncome=tv=>Math.round(eaters2*tv/100*1.4);
+  let h='<div class="row"><div class="nm"><b>🏛 Податки з люду</b><span>Щоденний дохід зі скарбниці. Скасовується на свята й у голодні дні (автоматична пільга). Вища ставка тисне мораль і приріст люду.</span></div></div>'+
+   '<div class="row" style="flex-wrap:wrap;gap:6px">'+taxTiers.map(v=>
+    '<button class="btn'+(v===S.tax?'':' alt')+'" data-tax="'+v+'" '+(v===S.tax?'disabled':'')+'>'+(v===0?'Без податку':v+'% (+'+estIncome(v)+'₴/дн)')+'</button>').join('')+'</div>'+
+   '<div class="row"><div class="nm"><b>⚖️ Мито на торгівлю</b><span>Доплата до скарбниці з кожної торгової угоди — але й купівля в чумаків та сусідів дорожчає.</span></div></div>'+
+   '<div class="row" style="flex-wrap:wrap;gap:6px">'+dutyTiers.map(v=>
+    '<button class="btn'+(v===S.duty?'':' alt')+'" data-duty="'+v+'" '+(v===S.duty?'disabled':'')+'>'+(v===0?'Без мита':v+'%')+'</button>').join('')+'</div>'+
+   '<div class="row"><div class="nm"><b>🤝 Дипломатія з сусідами</b><span>Ставлення тане з часом без уваги. Торгова угода потребує довіри 50+.</span></div></div>';
+  S.nb.forEach(n=>{
+   const relPct=Math.round((n.rel+100)/2);
+   const status=n.rel>=70?'Союзники':n.rel>=30?'Дружні':n.rel>=-10?'Нейтральні':n.rel>=-50?'Напружені':'Ворожі';
+   h+='<div class="row" style="flex-direction:column;align-items:stretch">'+
+      '<div class="nm"><b>'+n.ic+' '+n.n+'</b><span>'+n.t+' · '+status+' ('+n.rel+')'+(n.agr?' · 🤝 угода діє':'')+'</span></div>'+
+      '<div class="pb'+(n.rel<0?' red':' grn')+'"><i style="width:'+relPct+'%"></i></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+
+       '<button class="btn" data-gift="'+n.id+'" '+(n.cd<=0?'':'disabled')+'>🎁 Дарунок (15🪵 10🌾)</button>'+
+       (n.agr?'':'<button class="btn" data-agree="'+n.id+'" '+(n.rel>=50&&n.cd<=0?'':'disabled')+'>🤝 Угода</button>')+
+       '<button class="btn alt" data-tribute="'+n.id+'" '+(n.cd<=0?'':'disabled')+'>💰 Данина</button>'+
+       (n.rel<0?'<button class="btn alt" data-peace="'+n.id+'" '+(S.g>=30&&n.cd<=0?'':'disabled')+'>🕊 Мир 30₴</button>':'')+
+      '</div></div>';
+  });
+  const agrN=S.nb.filter(n=>n.agr);
+  if(agrN.length){
+   h+='<div class="row"><div class="nm"><b>⚖️ Торгівля з сусідами</b><span>Кращі ціни за чумацькі — кожна угода раз на кілька днів.</span></div></div>';
+   agrN.forEach(n=>{const canT=n.tcd<=0;
+    h+='<div class="row"><div class="nm"><b>'+n.ic+' '+n.n+'</b><span>'+(canT?'Готові торгувати.':'Наступна валка за '+n.tcd+' дн.')+'</span></div>'+
+       '<button class="btn" data-nsell="'+n.id+'" '+(canT&&S.w>=10?'':'disabled')+'>Продати 10🪵 +19₴</button>'+
+       '<button class="btn alt" data-nbuy="'+n.id+'" '+(canT&&S.g>=22?'':'disabled')+'>Купити 10🌾 −22₴</button></div>';
+   });
+  }
+  $('clist').innerHTML=h;
+  $('clist').querySelectorAll('[data-tax]').forEach(b=>b.onclick=()=>{S.tax=+b.dataset.tax;toast('🏛 Ставку податку змінено: '+S.tax+'%.');renderPanel();});
+  $('clist').querySelectorAll('[data-duty]').forEach(b=>b.onclick=()=>{S.duty=+b.dataset.duty;toast('⚖️ Мито змінено: '+S.duty+'%.');renderPanel();});
+  $('clist').querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>neighborGift(nbGet(b.dataset.gift)));
+  $('clist').querySelectorAll('[data-agree]').forEach(b=>b.onclick=()=>neighborAgree(nbGet(b.dataset.agree)));
+  $('clist').querySelectorAll('[data-tribute]').forEach(b=>b.onclick=()=>neighborTribute(nbGet(b.dataset.tribute)));
+  $('clist').querySelectorAll('[data-peace]').forEach(b=>b.onclick=()=>neighborPeace(nbGet(b.dataset.peace)));
+  $('clist').querySelectorAll('[data-nsell]').forEach(b=>b.onclick=()=>neighborSell(nbGet(b.dataset.nsell),'w',10,19));
+  $('clist').querySelectorAll('[data-nbuy]').forEach(b=>b.onclick=()=>neighborBuy(nbGet(b.dataset.nbuy),'f',10,22));
+ }
  if(panel==='menu'){
   let h=
    '<div class="row"><div class="nm"><b>Хутір</b><span>Українське село: будуй мазанки, годуй люд, тримай оборону від чамбулів і зустрічай чумаків. Рік = 40 днів, день ≈ 8 секунд.</span></div></div>'+
    '<div class="row"><div class="nm"><b>💾 Зберегти гру</b><span>Скопіюй код і збережи. Потім «Завантажити» — встав його.</span></div><button class="btn" id="sav">Зберегти</button></div>'+
    '<div class="row"><div class="nm"><b>📂 Завантажити</b><span>Встав збережений код і віднови хутір.</span></div><button class="btn alt" id="lod">Завантажити</button></div>'+
-   '<div class="row"><div class="nm"><b>Порада</b><span>Село виживе й без корчми: у кожної хати свій город, а базар дає гроші від продажу харчу люду. Возовня дає візника (возить з далеких місць возами по 6). Дороги з каменю прискорюють усіх удвічі. Ворота міцніші за частокіл. Комора — поденники зноситимуть туди все добро (без неї воно лежить коло виробництв і не рахується). Дроворуб рубає ліс і лишає пеньки — засаджуй новий. Глинище й рудню став на покладах біля річки. Взимку хати треба топити ('+'дрова щодня), а вовки лізуть до хліва. Частокіл затримує орду під стрілами веж. Робітники — тапом по будівлі; з досвідом (15 дн.) дають більше.</span></div></div>'+
+   '<div class="row"><div class="nm"><b>Порада</b><span>Село виживе й без корчми: у кожної хати свій город, а базар дає гроші від продажу харчу люду. Возовня дає візника (возить з далеких місць возами по 6). Дороги з каменю прискорюють усіх удвічі. Ворота міцніші за частокіл. Комора — поденники зноситимуть туди все добро (без неї воно лежить коло виробництв і не рахується). Дроворуб рубає ліс і лишає пеньки — засаджуй новий. Глинище й рудню став на покладах біля річки. Взимку хати треба топити ('+'дрова щодня), а вовки лізуть до хліва. Частокіл і ворота можна розбудувати — міцніші стіни тримають орду довше. Гармата (потрібна Зброярня) б’є важко, та рідко. У «Раді» — податки, мито й дипломатія з сусідами: дружба відкриває вигідну торгову угоду, а ворожнеча — наскоки. Робітники — тапом по будівлі; з досвідом (15 дн.) дають більше.</span></div></div>'+
    '<div class="row"><div class="nm"><b>Нова гра</b><span>Почати відбудову спочатку</span></div><button class="btn alt" id="rst">Заново</button></div>'+
    '<div class="row"><div class="nm"><b>📖 Літопис хутора</b><span>Писар занотовує все важливе</span></div></div>';
   h+=S.log.length?S.log.map(l=>'<div class="chron">'+l+'</div>').join(''):'<div class="chron">Літопис порожній.</div>';
@@ -942,7 +990,9 @@ function topbar(){
   (S.o>0?'<span class="chip">⛏ <b>'+S.o+'</b></span>':'')+
   (S.arm>0?'<span class="chip">⚔ <b>'+S.arm+'</b></span>':'')+
   (S.guards>0?'<span class="chip">🛡 <b>'+S.guards+'</b></span>':'')+
+  (S.strl>0?'<span class="chip">🏹 <b>'+S.strl+'</b></span>':'')+
   (S.fam&&S.fam.length>0?'<span class="chip">🧒 <b>'+S.fam.length+'</b></span>':'')+
+  (S.tax>0?'<span class="chip">🏛 <b>'+S.tax+'%</b></span>':'')+
   '<span class="chip">👥 <b>'+(S.pop+S.koz)+'/'+popMax()+'</b></span>'+
   '<span class="chip">'+ic+' <b>'+SN[se]+'</b>, день '+S.day+'</span>';
  if(bh!==barCache){barCache=bh;$('bar').innerHTML=bh;}
@@ -2286,6 +2336,11 @@ function loadGame(str){
    const data=JSON.parse(decodeURIComponent(escape(atob(v.trim()))));
    S=data.S;map=data.map;dec=data.dec;
    if(!S.gus)S.gus=[];if(!S.dog)S.dog={x:CXX*T,y:CYY*T,tx:0,ty:0,wt:0};S.battle=null;
+   if(S.tax===undefined)S.tax=10;if(S.duty===undefined)S.duty=0;if(S.strl===undefined)S.strl=0;if(!S.vet)S.vet=0;
+   if(!S.nb)S.nb=[{id:'v',n:'Хутір Вишневий',ic:'🌻',t:'Сусідній хутір, такі самі хлібороби, як і ми.',rel:60,agr:0,cd:0,tcd:0},
+                  {id:'s',n:'Маєток пана Однорога',ic:'🏰',t:'Шляхетський маєток — гоноровиті, але при грошах.',rel:30,agr:0,cd:0,tcd:0},
+                  {id:'p',n:'Степове займище',ic:'🏹',t:'Прикордонні зайди — норовливі й скорі до сварки.',rel:-10,agr:0,cd:0,tcd:0}];
+   else S.nb.forEach(n=>{if(n.tcd===undefined)n.tcd=0;if(n.cd===undefined)n.cd=0;});
    vill=[];syncVill();
    Z=Math.max(ZMIN,Math.min(1,innerWidth/(22*T)));
    cam={x:CXX*T-innerWidth/Z/2,y:CYY*T-innerHeight/Z/2};clampCam();
