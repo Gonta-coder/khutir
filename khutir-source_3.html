@@ -24,6 +24,7 @@ html,body{height:100%;overflow:hidden;background:#241c12;font-family:system-ui,-
 #mm{position:fixed;right:8px;bottom:66px;border:2px solid #8a6a42;border-radius:6px;z-index:5;background:#000}
 #zoom{position:fixed;right:8px;bottom:170px;z-index:5;display:flex;flex-direction:column;gap:6px}
 #zoom button{width:40px;height:40px;font-size:22px;background:rgba(58,46,31,.92);border:2px solid #8a6a42;border-radius:8px;color:#f0e2c0}
+#zoom button.on{background:linear-gradient(#8a6a3a,#5a452b);border-color:#d9a95a}
 .panel{position:fixed;left:0;right:0;bottom:54px;max-height:52vh;overflow-y:auto;background:#33281a;border-top:2px solid #8a6a42;color:#f0e2c0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:6;display:none}
 .panel h3{color:#ffb257;font-size:15px;margin-bottom:8px}
 .row{display:flex;align-items:center;gap:8px;padding:7px 6px;border-bottom:1px solid #4a3a24;font-size:13px}
@@ -59,7 +60,7 @@ html,body{height:100%;overflow:hidden;background:#241c12;font-family:system-ui,-
  <div id="srd" style="color:#ffb257;font-size:11.5px;margin-top:2px"></div>
 </div>
 
-<div id="zoom"><button id="zin">＋</button><button id="zout">－</button></div>
+<div id="zoom"><button id="zin">＋</button><button id="zout">－</button><button id="pauseb">⏸</button></div>
 <canvas id="mm" width="140" height="102"></canvas>
 <div id="toasts"></div>
 <div id="hint"></div>
@@ -138,11 +139,11 @@ const UP={
 };
 
 // ===== СТАН =====
-let S, map, dec, riv, vill, cam, paused=false, buildSel=null, panel=null, BDIR=0;
+let S, map, dec, riv, vill, cam, paused=false, manualPause=false, buildSel=null, panel=null, BDIR=0;
 function newGame(){
  S={g:60,w:45,c:30,f:45, pop:5, koz:0, serd:0, mor:60, day:1, raidDay:14, raidsWon:0, raidN:0, qi:0, fair:0, caravan:0,
     over:0, allDone:0, winterSurv:0, salt:0, kobzar:0, charm:0, charmP:0, away:0, awayDay:0, warn:0, need:0, log:[], sold:{w:0,c:0,f:0,s:0}, tol:1, ord:[], o:0, arm:0, fam:[], guards:0,
-    tax:10, duty:0, strl:0, vet:0,
+    taxH:10, taxB:10, duty:0, strl:0, vet:0,
     nb:[{id:'v',n:'Хутір Вишневий',ic:'🌻',t:'Сусідній хутір, такі самі хлібороби, як і ми.',rel:60,agr:0,cd:0,tcd:0},
         {id:'s',n:'Маєток пана Однорога',ic:'🏰',t:'Шляхетський маєток — гоноровиті, але при грошах.',rel:30,agr:0,cd:0,tcd:0},
         {id:'p',n:'Степове займище',ic:'🏹',t:'Прикордонні зайди — норовливі й скорі до сварки.',rel:-10,agr:0,cd:0,tcd:0}]};
@@ -199,7 +200,7 @@ function newGame(){
  vill=[];syncVill();
  Z=Math.max(ZMIN,Math.min(1,innerWidth/(22*T)));
  cam={x:CXX*T-innerWidth/Z/2,y:CYY*T-innerHeight/Z/2};clampCam();
- paused=false;buildSel=null;closePanels();TCKEY=-1;
+ paused=false;manualPause=false;buildSel=null;closePanels();TCKEY=-1;syncPauseBtn();
  chron('Осавул почав відбудову хутора.');
  toast('☀️ '+SN[0]+', день 1. Відбудова хутора почалась!');
 }
@@ -211,6 +212,8 @@ const roadAt=(px,py)=>{const gx=(px/T)|0,gy=(py/T)|0;return S.b.some(b=>b.t==='r
 const addRes=(k,a)=>{if(k==='salt')S.salt=Math.min(30,S.salt+a);else if(k==='o')S.o+=a;else S[k]+=a;};
 const popMax=()=>2+S.b.filter(b=>b.t==='hata'&&!b.cd).reduce((s,b)=>s+(b.l===2?6:4),0);
 const defTot=()=>S.b.reduce((s,b)=>s+(b.cd?0:b.t==='kuznya'?(b.l===2?4:2):b.t==='vezha'?(b.l===2?5:3):b.t==='garm'?3:0),0)+Math.max(0,S.koz-S.away)+S.serd+S.strl;
+const BIZT=['korchma','bazar','pasika','pek','sol','vitryak','kuznya','vozov']; // «бізнес»-будівлі для податку на промисел
+const bizVal=()=>S.b.reduce((s,b)=>s+(BIZT.includes(b.t)&&!b.cd?(b.l===2?2:1):0),0);
 const season=()=>Math.floor(((S.day-1)/SEAS))%4;
 const allyBonus=()=>S.nb.some(n=>n.id!=='p'&&n.rel>=70)?2:0;
 function raidPow(){let p=2+S.day/6+(season()===3?2:0);if(S.allDone)p+=S.day/12;return Math.max(3,Math.round(p)-allyBonus());}
@@ -266,6 +269,34 @@ function qCheck(){
 // ===== ДЕНЬ =====
 const WORKT=['pole','drov','glyn','rud','khliv','ryba','pasika','pek','sol','korchma','bazar'];
 function calcNeed(){S.need=S.b.filter(b=>WORKT.includes(b.t)&&!b.cd).length;return S.need;}
+const RESIC={f:'🌾',w:'🪵',c:'🧱',g:'₴',salt:'🧂',o:'⛏'};
+// живий виробіток «зараз» — та сама логіка, що й dayTick, але без побічних ефектів; 0, якщо нічого не виробляється
+function prodRate(b){
+ if(b.cd||b.ucd)return null; // будується/розбудовується
+ const mk=.8+.4*(S.mor/100), se=season(), dos=(S.day-1)%SEAS, xb=(b.wd||0)>=15?1:0;
+ const R=(amt,res)=>({amt:Math.max(0,Math.round(amt*mk)),res});
+ if(b.t==='pole'){
+  if(!b.wk||b.fal)return R(0,'f');
+  const ferK=(b.fert===undefined?100:b.fert)/100;
+  if(se===0)return R((2+xb)*ferK,'f');
+  if(se===1)return R((3+xb)*ferK,'f');
+  if(se===2&&dos>1)return R((2+xb)*ferK,'f');
+  return R(0,'f'); // до жнив/узимку лан щодня не родить
+ }
+ if(b.t==='khliv')return b.wk?R(2+xb,'f'):R(0,'f');
+ if(b.t==='pasika')return(b.wk&&se!==3)?R(3+xb,'g'):R(0,'g');
+ if(b.t==='korchma')return b.wk?R((b.l===2?6:3)+xb,'g'):R(0,'g');
+ if(b.t==='pek')return(b.wk&&cnt('vitryak')&&S.f>=4)?{amt:7,res:'g'}:R(0,'g');
+ if(b.t==='sol')return(b.wk&&cnt('ryba')&&se!==3&&S.f>=2&&S.salt+(b.out||0)<30)?{amt:3,res:'salt'}:R(0,'salt');
+ if(b.t==='ryba'||b.t==='glyn'||b.t==='rud'||b.t==='drov')return{live:1,on:!!b.wk,res:b.t==='drov'?'w':(BT2RES[b.t]||'w')};
+ return null;
+}
+function rateStr(b){
+ const r=prodRate(b);
+ if(!r)return '';
+ if(r.live)return r.on?'<br>⚙️ Видобуває безперервно — дивись, як росте купа.':'<br>⏹ Не працює — видобуток 0.';
+ return '<br>📈 Зараз виробляє: <b>'+r.amt+RESIC[r.res]+'</b>/день'+(r.amt===0?' (не виробляє)':'')+'.';
+}
 function dayTick(){
  S.day++;
  try{if(S.day%3===0)localStorage.setItem('khutir_save',btoa(unescape(encodeURIComponent(JSON.stringify({S,map,dec})))));}catch(e){}
@@ -397,12 +428,14 @@ function dayTick(){
  }
  // податки: збираємо з люду, крім свят і голодних днів (автоматична пільга)
  const eaters=S.pop+S.koz+S.serd, tneed=Math.ceil(eaters*0.75), hungry=S.f<tneed, holiday=dos===0;
- if(S.tax>0&&!hungry&&!holiday){
-  const tinc=Math.round(eaters*S.tax/100*1.4);
-  S.g+=tinc;
-  if(S.tax>=20)S.mor=Math.max(0,S.mor-(S.tax>=30?2:1));
-  if(tinc>0&&Math.random()<.12)toast('🏛 Податок зібрано: +'+tinc+'₴ у скарбницю.');
- }else if(S.tax>0&&(hungry||holiday)&&Math.random()<.2){
+ if(!hungry&&!holiday){
+  let tinc=0, morHit=0;
+  if(S.taxH>0){const h=Math.round(eaters*S.taxH/100*1.1);tinc+=h;if(S.taxH>=20)morHit+=S.taxH>=30?2:1;}
+  if(S.taxB>0){const b=Math.round(bizVal()*S.taxB/100*3);tinc+=b;if(S.taxB>=20)morHit+=S.taxB>=30?1:0;}
+  if(tinc>0){S.g+=tinc;
+   if(morHit)S.mor=Math.max(0,S.mor-morHit);
+   if(Math.random()<.12)toast('🏛 Податки зібрано: +'+tinc+'₴ у скарбницю (житло+промисел).');}
+ }else if((S.taxH>0||S.taxB>0)&&(hungry||holiday)&&Math.random()<.2){
   toast('🏛 '+(holiday?'Свято — податкові канікули.':'Голодні дні — податок скасовано.'));
  }
  S.f-=Math.ceil((S.pop+S.koz+S.serd)*0.75);
@@ -411,7 +444,7 @@ function dayTick(){
   else{S.mor=Math.max(0,S.mor-8);
    if(Math.random()<.6){S.pop=Math.max(0,S.pop-1);S.charmP=1;chron('Голод забрав людину.');toast('💀 Голод забрав людину… Подбай про їжу!');}
    else toast('⚠️ Комори порожні! Люд голодує.');}
- }else if(S.f>(S.pop+S.koz+S.serd)&&S.pop+S.koz<popMax()&&Math.random()<.45*(1-S.tax/100*0.6)){
+ }else if(S.f>(S.pop+S.koz+S.serd)&&S.pop+S.koz<popMax()&&Math.random()<.45*(1-S.taxH/100*0.6)){
   S.pop++;toast('👶 На хутір прибула нова душа. Люду: '+(S.pop+S.koz));
  }
  // шептуха приходить після біди
@@ -764,7 +797,7 @@ function battleWin(){
  if(Math.random()<.6&&S.kobzar===0){S.kobzar=2;S.mor=Math.min(100,S.mor+8);
   chron('Кобзар завітав із думою про перемогу.');
   toast('🪕 На хутір завітав кобзар — співає думу про звитягу! Мораль +8.');}
- afterRaid();paused=false;
+ afterRaid();paused=manualPause;
 }
 function battleLose(){
  const B=S.battle;S.battle=null;$('hint').style.display='none';
@@ -774,7 +807,7 @@ function battleLose(){
  S.mor=Math.max(0,S.mor-15);
  chron('Чамбул пограбував хутір.');
  toast('🔥 Орда дійшла до криниці — хутір пограбовано!'+lossStr(B)+' Зміцни оборону!');
- afterRaid();paused=false;
+ afterRaid();paused=manualPause;
 }
 function afterRaid(){S.raidDay=S.day+(S.allDone?7:10)+(Math.random()*4|0);S.warn=0;syncVill();qCheck();}
 
@@ -804,7 +837,7 @@ function modal(h,p,btns){$('mbox').innerHTML='<h2>'+h+'</h2><p>'+p+'</p><div cla
  const bx=$('mbox').querySelector('.btns');
  btns.filter(Boolean).forEach(([t,f])=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bx.append(b);});
  $('modal').style.display='flex';paused=true;}
-function hideModal(){$('modal').style.display='none';if(!S.over&&!S.battle)paused=false;}
+function hideModal(){$('modal').style.display='none';if(!S.over&&!S.battle&&!manualPause)paused=false;}
 function closePanels(){document.querySelectorAll('.panel').forEach(p=>p.style.display='none');document.querySelectorAll('#nav button').forEach(b=>b.classList.remove('on'));panel=null;}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
  const p=b.dataset.p;
@@ -920,10 +953,13 @@ function renderPanel(){
  }
  if(panel==='council'){
   const taxTiers=[0,10,20,30], dutyTiers=[0,5,10,15];
-  const eaters2=S.pop+S.koz+S.serd, estIncome=tv=>Math.round(eaters2*tv/100*1.4);
-  let h='<div class="row"><div class="nm"><b>🏛 Податки з люду</b><span>Щоденний дохід зі скарбниці. Скасовується на свята й у голодні дні (автоматична пільга). Вища ставка тисне мораль і приріст люду.</span></div></div>'+
+  const eaters2=S.pop+S.koz+S.serd, estH=tv=>Math.round(eaters2*tv/100*1.1), estB=tv=>Math.round(bizVal()*tv/100*3);
+  let h='<div class="row"><div class="nm"><b>🏠 Податок на житло</b><span>З кожної душі в хатах. Скасовується на свята й у голодні дні. Вища ставка тисне мораль і приріст люду.</span></div></div>'+
    '<div class="row" style="flex-wrap:wrap;gap:6px">'+taxTiers.map(v=>
-    '<button class="btn'+(v===S.tax?'':' alt')+'" data-tax="'+v+'" '+(v===S.tax?'disabled':'')+'>'+(v===0?'Без податку':v+'% (+'+estIncome(v)+'₴/дн)')+'</button>').join('')+'</div>'+
+    '<button class="btn'+(v===S.taxH?'':' alt')+'" data-taxh="'+v+'" '+(v===S.taxH?'disabled':'')+'>'+(v===0?'Без податку':v+'% (+'+estH(v)+'₴/дн)')+'</button>').join('')+'</div>'+
+   '<div class="row"><div class="nm"><b>🏭 Податок на промисел</b><span>З корчми, базару, млина, пасіки, кузні, возовні та ланцюгів (пекарня/солильня) — рівень 2 платить удвічі. Скасовується разом із податком на житло.</span></div></div>'+
+   '<div class="row" style="flex-wrap:wrap;gap:6px">'+taxTiers.map(v=>
+    '<button class="btn'+(v===S.taxB?'':' alt')+'" data-taxb="'+v+'" '+(v===S.taxB?'disabled':'')+'>'+(v===0?'Без податку':v+'% (+'+estB(v)+'₴/дн)')+'</button>').join('')+'</div>'+
    '<div class="row"><div class="nm"><b>⚖️ Мито на торгівлю</b><span>Доплата до скарбниці з кожної торгової угоди — але й купівля в чумаків та сусідів дорожчає.</span></div></div>'+
    '<div class="row" style="flex-wrap:wrap;gap:6px">'+dutyTiers.map(v=>
     '<button class="btn'+(v===S.duty?'':' alt')+'" data-duty="'+v+'" '+(v===S.duty?'disabled':'')+'>'+(v===0?'Без мита':v+'%')+'</button>').join('')+'</div>'+
@@ -951,7 +987,8 @@ function renderPanel(){
    });
   }
   $('clist').innerHTML=h;
-  $('clist').querySelectorAll('[data-tax]').forEach(b=>b.onclick=()=>{S.tax=+b.dataset.tax;toast('🏛 Ставку податку змінено: '+S.tax+'%.');renderPanel();});
+  $('clist').querySelectorAll('[data-taxh]').forEach(b=>b.onclick=()=>{S.taxH=+b.dataset.taxh;toast('🏠 Податок на житло: '+S.taxH+'%.');renderPanel();});
+  $('clist').querySelectorAll('[data-taxb]').forEach(b=>b.onclick=()=>{S.taxB=+b.dataset.taxb;toast('🏭 Податок на промисел: '+S.taxB+'%.');renderPanel();});
   $('clist').querySelectorAll('[data-duty]').forEach(b=>b.onclick=()=>{S.duty=+b.dataset.duty;toast('⚖️ Мито змінено: '+S.duty+'%.');renderPanel();});
   $('clist').querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>neighborGift(nbGet(b.dataset.gift)));
   $('clist').querySelectorAll('[data-agree]').forEach(b=>b.onclick=()=>neighborAgree(nbGet(b.dataset.agree)));
@@ -992,7 +1029,7 @@ function topbar(){
   (S.guards>0?'<span class="chip">🛡 <b>'+S.guards+'</b></span>':'')+
   (S.strl>0?'<span class="chip">🏹 <b>'+S.strl+'</b></span>':'')+
   (S.fam&&S.fam.length>0?'<span class="chip">🧒 <b>'+S.fam.length+'</b></span>':'')+
-  (S.tax>0?'<span class="chip">🏛 <b>'+S.tax+'%</b></span>':'')+
+  (S.taxH>0||S.taxB>0?'<span class="chip">🏛 <b>'+S.taxH+'/'+S.taxB+'%</b></span>':'')+
   '<span class="chip">👥 <b>'+(S.pop+S.koz)+'/'+popMax()+'</b></span>'+
   '<span class="chip">'+ic+' <b>'+SN[se]+'</b>, день '+S.day+'</span>';
  if(bh!==barCache){barCache=bh;$('bar').innerHTML=bh;}
@@ -1049,6 +1086,16 @@ function setZoom(nz,mx,my){
 }
 $('zin').onclick=()=>setZoom(Z*1.25);
 $('zout').onclick=()=>setZoom(Z/1.25);
+function syncPauseBtn(){
+ $('pauseb').textContent=manualPause?'▶':'⏸';
+ $('pauseb').classList.toggle('on',manualPause);
+}
+$('pauseb').onclick=()=>{
+ if(S.battle||S.over)return; // під час бою чи по завершенню гри паузу не перемикаємо
+ manualPause=!manualPause;paused=manualPause;
+ syncPauseBtn();
+ toast(manualPause?'⏸ Гру поставлено на паузу.':'▶ Гру відновлено.');
+};
 function clampCam(){
  if(!cam)return;
  const vw=innerWidth/Z, vh=innerHeight/Z;
@@ -1132,7 +1179,7 @@ function tap(sx,sy){
   const ft=bb.fert>=75?'добра':bb.fert>=45?'втомлена':'виснажена';
   modal('🌾 Поле','Родючість: <b>'+bb.fert+'%</b> ('+ft+').'+
    (bb.fal?'<br><br>🌿 <b>Під паром</b> — відпочиває, навесні +40% родючості.':'<br><br>Засіяне. Городина влітку, жнива восени. Кожні жнива виснажують землю на 25%.')+
-   (bb.wk?'<br><br>👤 Порає: <b>'+(bb.wn||'селянин')+'</b>'+(bb.wd>=15?' ⭐':''):'<br><br>⚠️ <b>Без робітника</b> — жнива пропадуть! Вільних рук: '+freeWorkers()),[
+   (bb.wk?'<br><br>👤 Порає: <b>'+(bb.wn||'селянин')+'</b>'+(bb.wd>=15?' ⭐':''):'<br><br>⚠️ <b>Без робітника</b> — жнива пропадуть! Вільних рук: '+freeWorkers())+rateStr(bb),[
    [bb.fal?'🌱 Засіяти знов':'🌿 Лишити під пар',()=>{bb.fal=!bb.fal;toast(bb.fal?'🌿 Лан під паром — земля відпочине.':'🌱 Лан знову засіяно.');hideModal();}],
    bb.wk?['Зняти '+(bb.wn||''),()=>{bb.wk=0;bb.wd=0;bb.wn=null;hideModal();}]:
         ['👤 Поставити',()=>{if(freeWorkers()>0){bb.wk=1;bb.wd=0;bb.wf=Math.random()<.4;bb.wn=nm(bb.wf);toast('👤 '+bb.wn+' порає лан!');hideModal();}else toast('Нема вільних рук!');}],
@@ -1141,7 +1188,7 @@ function tap(sx,sy){
  }
  const isWork=WORKT.includes(bb.t);
  const pileTxt=(bb.out||0)>0?'<br><br>📦 У купі чекає: <b>'+bb.out+'</b> — поденники зносять до комори.':'';
- const wkTxt=(isWork?(bb.wk?'<br><br>👤 Працює: <b>'+(bb.wn||'селянин')+'</b>'+(bb.wd>=15?' ⭐ (майстер, +1 виробіток)':' ('+(bb.wd||0)+' дн. досвіду)')+'.':'<br><br>⚠️ <b>Стоїть без робітника</b> — нічого не виробляє. Вільних рук: '+freeWorkers()+'.'):'')+pileTxt;
+ const wkTxt=(isWork?(bb.wk?'<br><br>👤 Працює: <b>'+(bb.wn||'селянин')+'</b>'+(bb.wd>=15?' ⭐ (майстер, +1 виробіток)':' ('+(bb.wd||0)+' дн. досвіду)')+'.'+rateStr(bb):'<br><br>⚠️ <b>Стоїть без робітника</b> — нічого не виробляє (0). Вільних рук: '+freeWorkers()+'.'):'')+pileTxt;
  const wkBtn=isWork?(bb.wk?
    ['Зняти '+(bb.wn||'робітника'),()=>{bb.wk=0;bb.wd=0;bb.wn=null;toast('Робітника знято. Вільних рук: '+freeWorkers());hideModal();}]:
    ['👤 Поставити',()=>{if(freeWorkers()>0){bb.wk=1;bb.wd=0;bb.wf=Math.random()<.4;bb.wn=nm(bb.wf);toast('👤 '+bb.wn+' стає до праці!');hideModal();}else toast('Нема вільних рук! Всі селяни зайняті.');}]):null;
@@ -2336,7 +2383,10 @@ function loadGame(str){
    const data=JSON.parse(decodeURIComponent(escape(atob(v.trim()))));
    S=data.S;map=data.map;dec=data.dec;
    if(!S.gus)S.gus=[];if(!S.dog)S.dog={x:CXX*T,y:CYY*T,tx:0,ty:0,wt:0};S.battle=null;
-   if(S.tax===undefined)S.tax=10;if(S.duty===undefined)S.duty=0;if(S.strl===undefined)S.strl=0;if(!S.vet)S.vet=0;
+   if(S.taxH===undefined)S.taxH=S.tax!==undefined?S.tax:10;
+   if(S.taxB===undefined)S.taxB=S.tax!==undefined?S.tax:10;
+   delete S.tax;
+   if(S.duty===undefined)S.duty=0;if(S.strl===undefined)S.strl=0;if(!S.vet)S.vet=0;
    if(!S.nb)S.nb=[{id:'v',n:'Хутір Вишневий',ic:'🌻',t:'Сусідній хутір, такі самі хлібороби, як і ми.',rel:60,agr:0,cd:0,tcd:0},
                   {id:'s',n:'Маєток пана Однорога',ic:'🏰',t:'Шляхетський маєток — гоноровиті, але при грошах.',rel:30,agr:0,cd:0,tcd:0},
                   {id:'p',n:'Степове займище',ic:'🏹',t:'Прикордонні зайди — норовливі й скорі до сварки.',rel:-10,agr:0,cd:0,tcd:0}];
@@ -2344,7 +2394,7 @@ function loadGame(str){
    vill=[];syncVill();
    Z=Math.max(ZMIN,Math.min(1,innerWidth/(22*T)));
    cam={x:CXX*T-innerWidth/Z/2,y:CYY*T-innerHeight/Z/2};clampCam();
-   paused=false;buildSel=null;closePanels();TCKEY=-1;hideModal();
+   paused=false;manualPause=false;buildSel=null;closePanels();TCKEY=-1;syncPauseBtn();hideModal();
    toast('📂 Хутір відновлено — день '+S.day+'!');
   }catch(e){toast('Хибний код збереження.');}
  };
