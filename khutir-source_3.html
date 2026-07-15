@@ -87,11 +87,11 @@ html,body{height:100%;overflow:hidden;background:#241c12;font-family:system-ui,-
 <script>
 'use strict';
 // ===== КОНСТАНТИ =====
-const T=38, MW=64, MH=48, DAY=300000, SEAS=10;
+const T=38, MW=90, MH=68, DAY=300000, SEAS=10;
 const RDIN=4; // відступ бруківки від краю тайла з того боку, де шлях обривається
 const PHN=['День','Вечір','Ніч','Досвіток'], PHI=['☀️','🌆','🌙','🌄'];
 const BT2RES={pole:'f',khliv:'f',ryba:'f',drov:'w',glyn:'c',sol:'salt',rud:'o'};
-const CXX=32, CYY=24;
+const CXX=45, CYY=34;
 const SN=['Весна','Літо','Осінь','Зима'];
 const NMM=['Гнат','Северин','Панас','Остап','Тарас','Микита','Лесь','Демид','Юхим','Свирид','Охрім','Стецько'];
 const NMF=['Оксана','Ганна','Мотря','Одарка','Килина','Явдоха','Соломія','Христя','Векла','Горпина'];
@@ -184,8 +184,8 @@ function newGame(){
   const r=riv[y];
   for(let dx=2;dx<=5;dx++){const x=r+dx;
    if(x>0&&x<MW-1&&map[y][x]===0&&dec[y][x]===0){
-    if(clay<14&&dx<=4&&Math.random()<.16){dec[y][x]=3;clay++;}
-    else if(ore<9&&(y<11||y>MH-11)&&Math.random()<.14){dec[y][x]=4;ore++;}
+    if(clay<28&&dx<=4&&Math.random()<.16){dec[y][x]=3;clay++;}
+    else if(ore<18&&(y<16||y>MH-16)&&Math.random()<.14){dec[y][x]=4;ore++;}
    }}}
  S.b=[]; // нічого не ставимо автоматично — гравець сам обирає, де закласти криницю, хату й комору
  // гуси біля річки
