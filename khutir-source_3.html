@@ -2570,8 +2570,16 @@ function saveGame(){
   const data={S,map,dec,day:S.day};
   const str=btoa(unescape(encodeURIComponent(JSON.stringify(data))));
   try{localStorage.setItem('khutir_save',str);}catch(e){}
-  modal('💾 Гру збережено','Ось код збереження — скопіюй і сховай:<br><br><textarea id="svtx" style="width:100%;height:90px;font-size:10px;background:#241c12;color:#f0e2c0;border:1px solid #8a6a42;border-radius:6px" readonly>'+str+'</textarea>',[
+  modal('💾 Гру збережено','Ось код збереження — скопіюй і сховай, або збережи файлом:<br><br><textarea id="svtx" style="width:100%;height:90px;font-size:10px;background:#241c12;color:#f0e2c0;border:1px solid #8a6a42;border-radius:6px" readonly>'+str+'</textarea>',[
    ['📋 Копіювати',()=>{const t=document.getElementById('svtx');t.select();try{document.execCommand('copy');toast('📋 Скопійовано!');}catch(e){}}],
+   ['⬇️ Файлом',()=>{
+     const blob=new Blob([str],{type:'text/plain'});
+     const a=document.createElement('a');
+     a.href=URL.createObjectURL(blob);a.download='khutir-day'+S.day+'.txt';
+     document.body.append(a);a.click();a.remove();
+     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+     toast('⬇️ Файл збереження завантажено.');
+   }],
    ['Гаразд',hideModal]]);
  }catch(e){toast('Не вдалось зберегти: '+e.message);}
 }
@@ -2597,8 +2605,15 @@ function loadGame(str){
   }catch(e){toast('Хибний код збереження.');}
  };
  if(str){doLoad(str);return;}
- modal('📂 Завантажити гру','Встав код збереження:<br><br><textarea id="ldtx" style="width:100%;height:90px;font-size:10px;background:#241c12;color:#f0e2c0;border:1px solid #8a6a42;border-radius:6px"></textarea>',[
+ modal('📂 Завантажити гру','Встав код збереження або обери файл:<br><br><textarea id="ldtx" style="width:100%;height:90px;font-size:10px;background:#241c12;color:#f0e2c0;border:1px solid #8a6a42;border-radius:6px"></textarea>',[
   ['Відновити',()=>{doLoad(document.getElementById('ldtx').value);}],
+  ['📁 З файлу',()=>{
+    const inp=document.createElement('input');
+    inp.type='file';inp.accept='.txt,text/plain';
+    inp.onchange=()=>{const f=inp.files[0];if(!f)return;
+     const r=new FileReader();r.onload=()=>doLoad(String(r.result));r.readAsText(f);};
+    inp.click();
+  }],
   ['Скасувати',hideModal]]);
 }
 
