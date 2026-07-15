@@ -104,6 +104,7 @@ let DPR=1, Z=1; const ZMIN=.35, ZMAX=1.8;
 
 // ===== ДОВІДНИК БУДІВЕЛЬ =====
 const BD={
+ kryn:   {n:'Криниця з журавлем', ic:'🪣', cost:{},         d:'Серце хутора. Тут сходяться стежки, новини й дівочі пісні. Постав першою — з неї розростеться все село.',uniq:1},
  skl:    {n:'Комора',       ic:'🏚', cost:{w:15},           d:'Свирень на палях. Поденники зносять сюди все добро — без комори врожай лежить коло виробництв і не рахується.'},
  bazar:  {n:'Базар',        ic:'🛍', cost:{w:26,c:14},      d:'Торгові ятки. Селяни купують тут хліб і рибу за свої копійки — гроші течуть у скарбницю без чумаків. Продавай надлишок люду!'},
  vozov:  {n:'Возовня',       ic:'🛒', cost:{w:20,c:10},      d:'Стайня з підводою. Візник збирає добро з ДАЛЕКИХ виробництв возами (6 за раз) — швидше за пішого. Розбудуй — і найми другого візника з возом.'},
@@ -154,7 +155,7 @@ const UP={
 // ===== СТАН =====
 let S, map, dec, riv, vill, cam, paused=false, manualPause=false, buildSel=null, panel=null, BDIR=0;
 function newGame(){
- S={g:60,w:45,c:30,f:45, pop:5, koz:0, serd:0, mor:60, day:1, raidDay:14, raidsWon:0, raidN:0, qi:0, fair:0, caravan:0,
+ S={g:50,w:50,c:50,f:50, pop:5, koz:0, serd:0, mor:60, day:1, raidDay:14, raidsWon:0, raidN:0, qi:0, fair:0, caravan:0,
     over:0, allDone:0, winterSurv:0, salt:0, kobzar:0, charm:0, charmP:0, away:0, awayDay:0, warn:0, need:0, log:[], sold:{w:0,c:0,f:0,s:0}, tol:1, ord:[], o:0, arm:0, fam:[], guards:0,
     taxH:10, taxB:10, duty:0, strl:0, vet:0,
     nb:[{id:'v',n:'Хутір Вишневий',ic:'🌻',t:'Сусідній хутір, такі самі хлібороби, як і ми.',rel:60,agr:0,cd:0,tcd:0},
@@ -186,8 +187,7 @@ function newGame(){
     if(clay<14&&dx<=4&&Math.random()<.16){dec[y][x]=3;clay++;}
     else if(ore<9&&(y<11||y>MH-11)&&Math.random()<.14){dec[y][x]=4;ore++;}
    }}}
- S.b=[{t:'hata',x:CXX-3,y:CYY-3,l:1},{t:'kryn',x:CXX+2,y:CYY+2,l:1},{t:'skl',x:CXX+3,y:CYY-3,l:1}];
- map[CYY-3][CXX-3]=4;map[CYY+2][CXX+2]=4;map[CYY-3][CXX+3]=4;
+ S.b=[]; // нічого не ставимо автоматично — гравець сам обирає, де закласти криницю, хату й комору
  // гуси біля річки
  S.gus=[];
  for(let y=2;y<MH-2&&S.gus.length<4;y++){const x=riv[y]+2;
@@ -198,9 +198,10 @@ function newGame(){
  vill=[];syncVill();
  Z=Math.max(ZMIN,Math.min(1,innerWidth/(22*T)));
  cam={x:CXX*T-innerWidth/Z/2,y:CYY*T-innerHeight/Z/2};clampCam();
- paused=false;manualPause=false;buildSel=null;closePanels();TCKEY=-1;syncPauseBtn();
- chron('Осавул почав відбудову хутора.');
- toast('☀️ '+SN[0]+', день 1. Відбудова хутора почалась!');
+ paused=false;manualPause=false;closePanels();TCKEY=-1;syncPauseBtn();
+ buildSel='kryn';$('hint').style.display='block';$('hint').textContent='Тицьни на вільну траву, щоб поставити криницю — звідси розростеться хутір.';
+ chron('Осавул обирає місце для хутора.');
+ toast('☀️ '+SN[0]+', день 1. Обери місце для криниці!');
 }
 const cnt=t=>S.b.filter(b=>b.t===t&&!b.cd).length;
 const cntA=t=>S.b.filter(b=>b.t===t).length;
@@ -238,6 +239,7 @@ function syncVill(){
 }
 function mkV(){const p=freeSpot();return{x:p.x*T+T/2,y:p.y*T+T/2,tx:0,ty:0,wt:0,k:0,f:Math.random()<.45,sp:14+Math.random()*10,sd:Math.random()*1000};}
 function freeSpot(){
+ if(!S.b.length)return{x:CXX,y:CYY}; // ще нема жодної будівлі (гравець не поставив криницю) — тримаємось центру мапи
  for(let i=0;i<80;i++){
   const b=S.b[(Math.random()*S.b.length)|0];
   const x=b.x+((Math.random()*9)|0)-4, y=b.y+((Math.random()*9)|0)-4;
@@ -773,7 +775,7 @@ function simBattle(dt,t){
    return;
   }
   if(B.df.length)move(e,B.df,.055);
-  else{const k=S.b.find(b=>b.t==='kryn'),kx=k.x*T+T/2,ky=k.y*T+T/2;
+  else{const k=S.b.find(b=>b.t==='kryn')||{x:CXX,y:CYY},kx=k.x*T+T/2,ky=k.y*T+T/2;
    const d=Math.hypot(kx-e.x,ky-e.y);
    if(d>16){e.x+=(kx-e.x)/d*.065*dt;e.y+=(ky-e.y)/d*.065*dt;e.mv=1;}
    else if(!B.loot){B.loot=1;battleLose();}}
@@ -902,12 +904,13 @@ function renderPanel(){
   const sites=S.b.filter(b=>b.cd||b.ucd).length;
   h+='<div class="row"><div style="font-size:22px">🤝</div><div class="nm"><b>Толока</b><span>Раз на сезон усе село гуртом добудовує все розпочате за день. Частування — 10🌾.'+(sites?' Будов зараз: '+sites+'.':' Нема що добудовувати.')+'</span></div>'+
    '<button class="btn alt" id="tolk" '+(S.tol&&sites&&S.f>=10&&S.pop+S.koz>=6?'':'disabled')+'>Скликати</button></div>';
+  const noKryn=k2=>k2!=='kryn'&&!S.b.some(x=>x.t==='kryn');
   for(const k in BD){const b=BD[k],lock=b.uniq&&cntA(k);
    const reqOk=!b.req||(b.reqLvl?S.b.some(x=>x.t===b.req&&x.l>=b.reqLvl&&!x.cd):cnt(b.req));
-   const noreq=b.req&&!reqOk;
+   const noreq=(b.req&&!reqOk)||noKryn(k);
    h+='<div class="row"><div style="font-size:22px">'+b.ic+'</div><div class="nm"><b>'+b.n+'</b><span>'+b.d+'</span></div>'+
       (lock?'<span class="done">Є ✓</span>':
-       noreq?'<span style="color:#cbb98f;font-size:11px">Потрібно: '+BD[b.req].n+(b.reqLvl===2?' (рівень 2)':'')+'</span>':
+       noreq?'<span style="color:#cbb98f;font-size:11px">Потрібно: '+(noKryn(k)?'Криниця':BD[b.req].n+(b.reqLvl===2?' (рівень 2)':''))+'</span>':
        '<button class="btn" data-b="'+k+'" '+(canPay(b.cost)?'':'disabled')+'>'+costStr(b.cost)+'</button>')+'</div>';
   }
   $('blist').innerHTML=h;
@@ -1502,7 +1505,7 @@ function draw(t){
      const take=Math.min(6,v.job.b.out||0);
      if(take<=0){v.job=null;v.wt=400;}
      else{v.job.b.out-=take;v.job.amt=take;v.job.ph=1;
-      const k=sklB||S.b.find(b=>b.t==='kryn');
+      const k=sklB||S.b.find(b=>b.t==='kryn')||{x:CXX,y:CYY};
       v.tx=k.x*T+T/2-6;v.ty=k.y*T+T+2;v.wt=300;}
     }else{addRes(BT2RES[v.job.b.t]||'f',v.job.amt);v.job=null;v.wt=600;}
    }else{const p=freeSpot();v.tx=p.x*T+T/2;v.ty=p.y*T+T/2;v.wt=800+Math.random()*3000;}
@@ -2475,7 +2478,7 @@ function syncCarts(){
   if(!c.cargo){c.cargo=c.load>0?{[c.rk||'f']:c.load}:{};delete c.load;delete c.rk;}
   if(c.job&&c.job.b){c.job=null;} // ціль зі старим посиланням на будівлю — перевибрати
   if(c.rot===undefined)c.rot=0;});
- while(S.carts.length<n){const k=S.b.find(b=>b.t==='kryn');S.carts.push({x:k.x*T,y:k.y*T,tx:0,ty:0,job:null,cargo:{},wt:0,rot:0,dir:1});}
+ while(S.carts.length<n){const k=S.b.find(b=>b.t==='kryn')||{x:CXX,y:CYY};S.carts.push({x:k.x*T,y:k.y*T,tx:0,ty:0,job:null,cargo:{},wt:0,rot:0,dir:1});}
  while(S.carts.length>n)S.carts.pop();
 }
 // куди їхати далі: порожній віз бере найбільшу й найдальшу купу (близькі рознесуть поденники), напівпорожній добирає сусідню по дорозі
@@ -2652,6 +2655,6 @@ if(AUTOSAVE){
   ['📂 Відновити',()=>{loadGame(AUTOSAVE);}],
   ['🌱 Наново',()=>{hideModal();}]]);
 }else
-modal('🌻 Вітаємо, осавуле!','Після набігу від хутора лишилась одна хата та криниця з журавлем. Відбудуй село: постав мазанки, засій поля, зведи корчму й кузню. Годуй люд, зустрічай чумаків — і тримай оборону, бо степ не спить.<br><br><b>Тягни</b> — оглядай мапу. <b>Щипай</b> або ＋/－ — масштаб. <b>Тицяй</b> по будівлях — опис і розбудова.',[['До праці!',hideModal]]);
+modal('🌻 Вітаємо, осавуле!','Степ чистий — обери місце під хутір сам. Постав криницю першою (вона безкоштовна), тоді хату й комору де сам забажаєш. Не забудь про Дроворуба — без дерева хутір стане! Годуй люд, зустрічай чумаків — і тримай оборону, бо степ не спить.<br><br><b>Тягни</b> — оглядай мапу. <b>Щипай</b> або ＋/－ — масштаб. <b>Тицяй</b> по будівлях — опис і розбудова.',[['До праці!',hideModal]]);
 requestAnimationFrame(loop);
 </script></body></html>
