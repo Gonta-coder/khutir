@@ -346,7 +346,7 @@ function dayTick(){
  if(dos===0)S.tol=1; // толока — раз на сезон
  // поденники: нема вільних рук — нема кому носити
  let mk2=mk;
- if(freeWorkers()<=0&&S.need>0){mk2*=.8;if(Math.random()<.3)toast('📦 Всі при ділі — добро нема кому носити! Виробіток −20%. Лиши поденника.');}
+ if(freeWorkers()<=0&&S.need>0){if(Math.random()<.3)toast('📦 Всі при ділі — добро накопичується на місці, поки не звільниться поденник або не приїде віз.');}
  const vk=lv2('vitryak')?1.9:cnt('vitryak')?1.5:1;
  const cap=OUTCAP();
  const putCap=(b,amt)=>{amt=Math.max(1,Math.round(amt*mk2));
