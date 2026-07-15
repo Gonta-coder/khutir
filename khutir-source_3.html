@@ -140,6 +140,15 @@ const UP={
  vezha:  {n2:'Кам’яна вежа',       cost:{w:23,c:42},      d2:'+5 оборони. Мурована, з гарматкою.'},
  pal:    {n2:'Дубовий частокіл',   cost:{w:15,c:5},       d2:'Товщі, просмолені палі. Міцність +4 (разом 8).'},
  vorota: {n2:'Кована брама',       cost:{w:16,c:19},      d2:'Стулки оковані залізом. Міцність +6 (разом 14).'},
+ skl:    {n2:'Мурована комора',    cost:{w:20,c:16},      d2:'Кам’яні стіни й черепиця — купи на подвір’ях чекають довше, не гниючи (місткість +7, разом 22), і сіль можна тримати більше (+15, разом 45).'},
+ bazar:  {n2:'Критий торг',        cost:{w:26,c:20},      d2:'Дашки й прилавки під дахом — удвічі більше люду скуповується, удвічі більший дохід з продажу харчу.'},
+ khliv:  {n2:'Просторий хлів',     cost:{w:18,c:8},       d2:'Прибудова на більше худоби — молока та яєць удвічі більше (+4🌾/день).'},
+ vitryak:{n2:'Кам’яний млин',      cost:{w:22,c:12},      d2:'Кам’яні жорна мелють дрібніше — жнива щедріші (+90% замість +50%).'},
+ pek:    {n2:'Мурована пекарня',   cost:{w:16,c:24},      d2:'Цегляна піч тримає жар довше — з тієї ж діжки борошна виходить удвічі більше хліба (+14₴/день замість +7).'},
+ sol:    {n2:'Велика солильня',    cost:{w:20,c:8},       d2:'Друга діжка розсолу — солить удвічі швидше (+6🧂/день на 4🌾), і взимку годує вдвічі довше.'},
+ tserkva:{n2:'Мурована церква',    cost:{w:30,c:44},      d2:'Дзвіниця й різьблений іконостас — мораль від молитви зростає вдвічі швидше (+4/день), а свята щедріші.'},
+ pasika: {n2:'Медовий двір',       cost:{w:18,c:6},       d2:'Друга колода вуликів — меду й перекупної вигоди вдвічі більше (+6₴/день).'},
+ garm:   {n2:'Кована гармата',     cost:{w:22,c:36},      d2:'Друге жерло литої сталі — важче ядро, коротша перезарядка, +2 оборони.'},
 };
 
 // ===== СТАН =====
@@ -283,11 +292,11 @@ function prodRate(b){
   if(se===2&&dos>1)return R((2+xb)*ferK,'f');
   return R(0,'f'); // до жнив/узимку лан щодня не родить
  }
- if(b.t==='khliv')return b.wk?R(2+xb,'f'):R(0,'f');
- if(b.t==='pasika')return(b.wk&&se!==3)?R(3+xb,'g'):R(0,'g');
+ if(b.t==='khliv')return b.wk?R((b.l===2?4:2)+xb,'f'):R(0,'f');
+ if(b.t==='pasika')return(b.wk&&se!==3)?R((b.l===2?6:3)+xb,'g'):R(0,'g');
  if(b.t==='korchma')return b.wk?R((b.l===2?6:3)+xb,'g'):R(0,'g');
- if(b.t==='pek')return(b.wk&&cnt('vitryak')&&S.f>=4)?{amt:7,res:'g'}:R(0,'g');
- if(b.t==='sol')return(b.wk&&cnt('ryba')&&se!==3&&S.f>=2&&S.salt+(b.out||0)<30)?{amt:3,res:'salt'}:R(0,'salt');
+ if(b.t==='pek')return(b.wk&&cnt('vitryak')&&S.f>=4)?{amt:b.l===2?14:7,res:'g'}:R(0,'g');
+ if(b.t==='sol')return(b.wk&&cnt('ryba')&&se!==3&&S.f>=(b.l===2?4:2)&&S.salt+(b.out||0)<saltCap())?{amt:b.l===2?6:3,res:'salt'}:R(0,'salt');
  if(b.t==='ryba'||b.t==='glyn'||b.t==='rud'){
   if(!b.wk)return{amt:0,res:BT2RES[b.t]||'w',approx:1};
   const cfg=GCFG[b.t], l2=b.l===2, amt=l2?cfg.al2:cfg.amt, work=l2?cfg.wl2:cfg.work;
@@ -335,11 +344,11 @@ function dayTick(){
  // поденники: нема вільних рук — нема кому носити
  let mk2=mk;
  if(freeWorkers()<=0&&S.need>0){mk2*=.8;if(Math.random()<.3)toast('📦 Всі при ділі — добро нема кому носити! Виробіток −20%. Лиши поденника.');}
- const vk=cnt('vitryak')?1.5:1;
- const OUTCAP=15;
+ const vk=lv2('vitryak')?1.9:cnt('vitryak')?1.5:1;
+ const cap=OUTCAP();
  const putCap=(b,amt)=>{amt=Math.max(1,Math.round(amt*mk2));
-  if((b.out||0)>=OUTCAP){if(Math.random()<.12)toast('📦 '+BD[b.t].n+': добро лежить просто неба — потрібна комора й поденники!');return;}
-  b.out=Math.min(OUTCAP,(b.out||0)+amt);};
+  if((b.out||0)>=cap){if(Math.random()<.12)toast('📦 '+BD[b.t].n+': добро лежить просто неба — потрібна комора й поденники!');return;}
+  b.out=Math.min(cap,(b.out||0)+amt);};
  let gp=0;
  S.b.forEach(b=>{if(!b.wk||b.cd)return;
   b.wd=(b.wd||0)+1;
@@ -355,10 +364,10 @@ function dayTick(){
     else if(se===2&&dos>1)putCap(b,Math.round((2+xb)*ferK)); // осінь після жнив: пізня
    }
   }
-  else if(b.t==='khliv')putCap(b,2+xb);
+  else if(b.t==='khliv')putCap(b,(b.l===2?4:2)+xb);
   else if(b.t==='ryba'||b.t==='glyn'||b.t==='rud'){/* живий видобувач у реальному часі (updateGJ) */}
   else if(b.t==='drov'){/* живий лісоруб працює в реальному часі (updateLJ) */}
-  else if(b.t==='pasika'&&se!==3)gp+=3+xb;
+  else if(b.t==='pasika'&&se!==3)gp+=(b.l===2?6:3)+xb;
   else if(b.t==='korchma')gp+=(b.l===2?6:3)+xb;
  });
  // саджанці виростають у ліс за 3-4 дні; пеньки зрідка самозаростають молодняком
@@ -417,14 +426,15 @@ function dayTick(){
  }
  // ланцюг: пекарня (зерно→борошно→хліб)
  const pekB=S.b.find(b=>b.t==='pek'&&!b.cd);
- if(pekB&&pekB.wk&&cnt('vitryak')&&S.f>=4){S.f-=4;S.g+=7;}
+ if(pekB&&pekB.wk&&cnt('vitryak')&&S.f>=4){S.f-=4;S.g+=pekB.l===2?14:7;}
  // ланцюг: солильня (риба→соління на зиму)
  const solB=S.b.find(b=>b.t==='sol'&&!b.cd);
  if(solB&&solB.wk&&cnt('ryba')){
-  if(se!==3){if(S.f>=2&&S.salt+(solB.out||0)<30){S.f-=2;solB.out=(solB.out||0)+3;}}
-  else if(S.salt>0){const k=Math.min(3,S.salt);S.salt-=k;S.f+=k;}
+  const s2=solB.l===2, need=s2?4:2, add=s2?6:3;
+  if(se!==3){if(S.f>=need&&S.salt+(solB.out||0)<saltCap()){S.f-=need;solB.out=(solB.out||0)+add;}}
+  else if(S.salt>0){const k=Math.min(add,S.salt);S.salt-=k;S.f+=k;}
  }
- if(cnt('tserkva'))S.mor=Math.min(100,S.mor+2);
+ if(cnt('tserkva'))S.mor=Math.min(100,S.mor+(lv2('tserkva')?4:2));
  // платня сердюкам
  if(S.serd){
   if(S.g>=S.serd)S.g-=S.serd;
@@ -436,7 +446,8 @@ function dayTick(){
  S.f+=gardenFood;
  // базар: селяни купують харч → дохід у скарбницю
  if(cnt('bazar')&&S.f>(S.pop+S.koz+S.serd)){
-  const trade=Math.min(cnt('bazar')*7,S.f-(S.pop+S.koz+S.serd)*2);
+  const bazarRate=S.b.reduce((s,b)=>s+(b.t==='bazar'&&!b.cd?(b.l===2?14:7):0),0);
+  const trade=Math.min(bazarRate,S.f-(S.pop+S.koz+S.serd)*2);
   const income=Math.round(trade*0.6);
   S.g+=income;
   if(income>0&&Math.random()<.15)toast('🛍 Базар торгує: люд купує харч, +'+income+'₴ у скарбницю.');
@@ -475,7 +486,7 @@ function dayTick(){
  // свята
  if((S.day-1)%SEAS===0){
   S.fair=0;
-  if(se===0){const m=cnt('tserkva')?15:5;S.mor=Math.min(100,S.mor+m);chron('Великдень.');toast('🥚 Великдень! Мораль +'+m+'.');}
+  if(se===0){const m=lv2('tserkva')?20:cnt('tserkva')?15:5;S.mor=Math.min(100,S.mor+m);chron('Великдень.');toast('🥚 Великдень! Мораль +'+m+'.');}
   if(se===1){S.mor=Math.min(100,S.mor+10);chron('Івана Купала.');toast('🔥 Івана Купала! Соняхи зацвіли, мораль +10.');}
   if(se===2){S.fair=1;S.sold={w:0,c:0,f:0,s:0};chron('Осінній ярмарок.');toast('🎪 Осінній ярмарок! Ціни найкращі, попит свіжий.');}
   if(se===3){const k=(S.pop+S.koz)*2;S.g+=k;chron('Колядки.');toast('❄️ Зима! Колядники принесли +'+k+'₴. Топи хати ('+Math.ceil(cnt('hata')/2)+'🪵/день), стережись вовків.');}
@@ -718,7 +729,7 @@ function simBattle(dt,t){
    const vx=v.x*T+T/2,vy=v.y*T+6,rng=6*T;
    let best=null,bd=1e9;
    B.en.forEach(e=>{const d=Math.hypot(e.x-vx,e.y-vy);if(d<rng&&d<bd){bd=d;best=e;}});
-   if(best){v.gcd=2600;B.ar.push({x:vx,y:vy,tg:best,dm:4,splash:1});}
+   if(best){v.gcd=v.l===2?2000:2600;B.ar.push({x:vx,y:vy,tg:best,dm:v.l===2?6:4,splash:1});}
   }
  });
  B.ar=B.ar.filter(a=>{
@@ -1862,11 +1873,16 @@ function drawB(b,px,py,t,win,se){
   AR(px+26,py+4,2,12,'#4a3a2a');ORR(px+24,py+16,6,5,'#8a6a42');
   break;}
  case 'skl':{
-  AR(px+2,py+34,32,4,'rgba(0,0,0,.2)');
+  const l2s=b.l===2;
+  AR(px+2,py+34,l2s?44:32,4,'rgba(0,0,0,.2)');
   AR(px+4,py+30,4,7,'#2b2016');AR(px+16,py+30,4,7,'#2b2016');AR(px+28,py+30,4,7,'#2b2016');
   vinci2(px+2,py+12,32,3);thatch2(px,py+10,36,3,win);
   ORR(px+13,py+16,9,13,'#4a3a28');AR(px+15,py+21,5,1,'#6e5232');
   ORR(px+27,py+24,6,6,'#c9b280');
+  if(l2s){ // мурована прибудова праворуч
+   wWall(px+T,py+16,10,18);thatch2(px+T-2,py+14,14,2,win);
+   ORR(px+T+2,py+26,5,5,'#c9b280');
+  }
   break;}
  case 'vozov':{
   AR(px+1,py+34,34,4,'rgba(0,0,0,.2)');
@@ -1876,23 +1892,30 @@ function drawB(b,px,py,t,win,se){
   cx.beginPath();cx.moveTo(px+27,py+27);cx.lineTo(px+35,py+35);cx.moveTo(px+35,py+27);cx.lineTo(px+27,py+35);cx.stroke();cx.lineWidth=1;
   break;}
  case 'bazar':{
-  AR(px+1,py+32,34,4,'rgba(0,0,0,.2)');
-  for(let i2=0;i2<2;i2++){const bx=px+2+i2*18;
+  const l2b=b.l===2;
+  AR(px+1,py+32,l2b?52:34,4,'rgba(0,0,0,.2)');
+  for(let i2=0;i2<(l2b?3:2);i2++){const bx=px+2+i2*18;
    ORR(bx,py+16,14,18,'#c9a86e');
    for(let s2=0;s2<3;s2++)AR(bx+s2*5,py+10,4,7,s2%2?(i2?'#c94f2b':'#3d6a9c'):'#e8ddc0');
    AR(bx-1,py+9,16,2,'#2b2016');
    AR(bx+2,py+18,4,3,'#e0b83e');AR(bx+8,py+18,4,3,i2?'#b8b0a0':'#d9a052');}
+  if(l2b)AR(px+1,py+7,52,2,'#8a6a42'); // спільний дашок над трьома ятками
   const c1=Math.sin(t/500)*8;
   AR(px+17+c1,py+28,3,6,'#5e4a34');
   cx.fillStyle='#e8b98a';cx.beginPath();cx.arc(px+18+c1,py+26,2,0,7);cx.fill();
   break;}
  case 'khliv':{
-  AR(px,py+34,38,4,'rgba(0,0,0,.2)');
+  const l2h3=b.l===2;
+  AR(px,py+34,l2h3?46:38,4,'rgba(0,0,0,.2)');
   vinci2(px,py+16,36,3);thatch2(px-2,py+14,42,2,win);
   ORR(px+4,py+6,12,7,'#d9c06a');AR(px+6,py+7,3,2,'#c0a850');AR(px+11,py+8,3,2,'#c0a850');
   ORR(px+22,py+20,9,8,'#3a2c1a');AR(px+24,py+22,5,4,'#e8ddc0');AR(px+24,py+22,5,2,'#8a6538');
   cx.fillStyle='#2b2016';cx.fillRect(px+25,py+23,1,1);
   ORR(px+6,py+22,8,12,'#4a3a28');
+  if(l2h3){ // прибудований другий загін праворуч
+   vinci2(px+T,py+18,10,2);thatch2(px+T-2,py+16,14,2,win);
+   ORR(px+T+2,py+24,6,6,'#3a2c1a');AR(px+T+3,py+25,4,3,'#e8ddc0');
+  }
   break;}
  case 'ryba':{
   const l2r=b.l===2;
@@ -2014,48 +2037,66 @@ function drawB(b,px,py,t,win,se){
    cx.strokeStyle='#8a8f96';cx.beginPath();cx.moveTo(gx+3,gy-4);cx.lineTo(gx+6,gy-13);cx.stroke();}
   break;}
  case 'garm':{
-  AR(px+4,py+34,30,4,'rgba(0,0,0,.2)');
-  ORR(px+5,py+18,28,16,'#5a4a3a');
+  const l2g=b.l===2, gw=l2g?36:30, bl=l2g?26:20;
+  AR(px+4,py+34,gw,4,'rgba(0,0,0,.2)');
+  ORR(px+5,py+18,gw-2,16,'#5a4a3a');
   for(let q=0;q<3;q++)AR(px+7+q*9,py+20,7,4,'#4a3a2a');
+  if(l2g)AR(px+30,py+20,7,4,'#4a3a2a');
   ORR(px+9,py+8,20,12,'#3a3d42');
   cx.save();cx.translate(px+19,py+14);cx.rotate(-.5+Math.sin(t/2600)*.04);
-  AR(-3,-3,20,6,'#2b2016');AR(-2,-2,18,4,'#3a3d42');
+  AR(-3,-3,bl,6,'#2b2016');AR(-2,-2,bl-2,4,'#3a3d42');
   cx.restore();
   cx.fillStyle='#2b2016';cx.beginPath();cx.arc(px+19,py+14,4,0,7);cx.fill();
   cx.fillStyle='#5a5d63';cx.beginPath();cx.arc(px+19,py+14,2.6,0,7);cx.fill();
   AR(px+3,py+32,4,4,'#2b2016');AR(px+29,py+32,4,4,'#2b2016');AR(px+16,py+32,4,4,'#2b2016');
-  if(Math.sin(t/2600)>.92){cx.fillStyle='#ffb35a';cx.beginPath();cx.arc(px+31,py+13,3,0,7);cx.fill();}
+  if(l2g)AR(px+35,py+32,4,4,'#2b2016');
+  if(Math.sin(t/2600)>.92){cx.fillStyle='#ffb35a';cx.beginPath();cx.arc(px+(l2g?37:31),py+13,3,0,7);cx.fill();}
   break;}
  case 'vitryak':{
-  AR(px+8,py+34,20,4,'rgba(0,0,0,.2)');
-  ORR(px+10,py+14,14,20,'#8a6a42');AR(px+11,py+15,2,18,'#95744a');
-  thatch2(px+9,py+12,16,2,win);
+  const l2v=b.l===2, tw=l2v?18:14, th=l2v?26:20, ty=l2v?8:14, bw=l2v?18:15;
+  AR(px+8,py+34,l2v?26:20,4,'rgba(0,0,0,.2)');
+  ORR(px+10,py+ty,tw,th,l2v?'#8f9299':'#8a6a42');AR(px+11,py+ty+1,2,th-2,l2v?'#a8abb2':'#95744a');
+  thatch2(px+9,py+ty-2,tw+2,2,win);
   ORR(px+14,py+26,6,8,'#4a3a28');
-  cx.save();cx.translate(px+17,py+12);cx.rotate(t/1600);
-  for(let i2=0;i2<4;i2++){cx.rotate(Math.PI/2);ORR(1,-2,15,4,'#d8cfb4');AR(3,-1,11,1,'#b8ab8c');AR(6,-1,1,2,'#8a6a42');}
+  cx.save();cx.translate(px+17,py+ty);cx.rotate(t/1600);
+  for(let i2=0;i2<4;i2++){cx.rotate(Math.PI/2);ORR(1,-2,bw,4,'#d8cfb4');AR(3,-1,bw-4,1,'#b8ab8c');AR(6,-1,1,2,'#8a6a42');}
   cx.restore();
-  cx.fillStyle='#2b2016';cx.beginPath();cx.arc(px+17,py+12,2.4,0,7);cx.fill();
+  cx.fillStyle='#2b2016';cx.beginPath();cx.arc(px+17,py+ty,2.4,0,7);cx.fill();
   break;}
  case 'pek':{
-  AR(px,py+34,38,4,'rgba(0,0,0,.2)');
-  vinci2(px,py+16,22,3);thatch2(px-2,py+14,28,2,win);
+  const l2p=b.l===2;
+  AR(px,py+34,l2p?46:38,4,'rgba(0,0,0,.2)');
+  if(l2p){wWall(px,py+16,22,17);thatch2(px-2,py+14,28,2,win);}
+  else{vinci2(px,py+16,22,3);thatch2(px-2,py+14,28,2,win);}
   ORR(px+25,py+18,11,16,'#b06a42');AR(px+27,py+14,4,6,'#8a4c2e');AR(px+26,py+12,6,3,'#2b2016');
   ORR(px+28,py+26,5,5,'#2b2016');AR(px+29,py+28,3,2,'#ff7b2b');
   pDoor(px+4,py+22,12);
   ORR(px+13,py+10,8,3,'#d9a052');AR(px+14,py+8,6,3,'#e0b070');
   smoke(px+29,py+11,t,(px*3+py)%10/10);
+  if(l2p){ // друга піч праворуч
+   ORR(px+T,py+22,9,12,'#b06a42');AR(px+T+1,py+18,4,6,'#8a4c2e');
+   ORR(px+T+2,py+28,4,4,'#2b2016');AR(px+T+3,py+29,2,2,'#ff7b2b');
+   smoke(px+T+3,py+16,t,(px*5+py)%10/10);
+  }
   break;}
  case 'sol':{
-  AR(px,py+34,40,4,'rgba(0,0,0,.2)');
+  const l2o=b.l===2;
+  AR(px,py+34,l2o?48:40,4,'rgba(0,0,0,.2)');
   vinci2(px+1,py+16,20,3);thatch2(px-1,py+14,26,2,win);
   pDoor(px+6,py+22,12);
   ORR(px+24,py+24,7,10,'#8a6a42');ORR(px+32,py+26,6,8,'#8a6a42');
   AR(px+25,py+23,5,2,'#e8e4da');AR(px+33,py+25,4,2,'#e8e4da');
   AR(px+23,py+8,14,1,'#2b2016');
   for(let i2=0;i2<3;i2++){AR(px+25+i2*4,py+9,2,5,'#b8c4cc');AR(px+25+i2*4,py+14,2,1,'#8a959c');}
+  if(l2o){ // друга бочка й сушарка праворуч
+   ORR(px+T,py+22,7,12,'#8a6a42');AR(px+T+1,py+21,5,2,'#e8e4da');
+   AR(px+T-1,py+8,10,1,'#2b2016');
+   for(let i2=0;i2<2;i2++){AR(px+T+1+i2*4,py+9,2,5,'#b8c4cc');AR(px+T+1+i2*4,py+14,2,1,'#8a959c');}
+  }
   break;}
  case 'tserkva':{
-  AR(px+2,py+34,32,4,'rgba(0,0,0,.2)');
+  const l2c=b.l===2;
+  AR(px+2,py+34,l2c?40:32,4,'rgba(0,0,0,.2)');
   wWall(px+4,py+18,28,16);
   ORR(px+14,py+8,8,11,'#f5eedb');
   const dome=(dx,dy,r)=>{cx.fillStyle='#2b2016';cx.beginPath();cx.arc(px+dx,py+dy,r+1,0,7);cx.fill();
@@ -2064,10 +2105,16 @@ function drawB(b,px,py,t,win,se){
    AR(px+dx,py+dy-r-4,1,4,'#e8b62a');AR(px+dx-1,py+dy-r-3,3,1,'#e8b62a');};
   dome(18,6,4);dome(8,16,3);dome(28,16,3);
   ORR(px+15,py+24,6,10,'#7a5a34');AR(px+9,py+22,4,5,'#7a5a34');AR(px+23,py+22,4,5,'#7a5a34');
+  if(l2c){ // дзвіниця праворуч
+   wWall(px+T,py+14,10,20);
+   dome(T+5,8,3);
+   ORR(px+T+2,py+20,4,6,'#7a5a34');
+  }
   break;}
  case 'pasika':{
-  AR(px+1,py+30,34,4,'rgba(0,0,0,.15)');
-  for(let i2=0;i2<3;i2++){const bx=px+3+i2*11;
+  const l2a=b.l===2, nhiv=l2a?5:3;
+  AR(px+1,py+30,l2a?54:34,4,'rgba(0,0,0,.15)');
+  for(let i2=0;i2<nhiv;i2++){const bx=px+3+i2*11;
    ORR(bx,py+18,8,14,i2%2?'#b89a5c':'#a5875c');
    AR(bx+1,py+16,6,3,'#8a6a42');AR(bx+3,py+26,2,2,'#2b2016');
    AR(bx+1,py+21,6,1,'#8a7040');}
