@@ -973,9 +973,16 @@ function renderPanel(){
   $('qlist').innerHTML=h;
  }
  if(panel==='trade'){
-  if(!cnt('korchma')){$('tlist').innerHTML='<div class="row"><div class="nm"><b>Чумаки не спиняються</b><span>Постав корчму — і валки самі прийдуть.</span></div></div>';}
-  else{
   const p=prices();
+  if(!cnt('korchma')){
+   $('tlist').innerHTML='<div class="row"><div class="nm"><b>Чумаки не спиняються</b><span>Без корчми валки не заходять і не купують твоє добро — постав корчму заради повного торгу. Але про запас докупити найпотрібніше можна завжди.</span></div></div>'+
+    tradeRow('bw','Купити 10🪵','Як свого лісу бракує','−'+p.bw+'🪙',S.g>=p.bw)+
+    tradeRow('bc','Купити 10🧱','Глина з сусідніх сіл','−'+p.bc+'🪙',S.g>=p.bc)+
+    tradeRow('bf','Купити 10🌾','Про запас на зиму','−'+p.bf+'🪙',S.g>=p.bf);
+   const H0=(id,f)=>{const e=$(id);if(e)e.onclick=()=>{f();renderPanel();};};
+   H0('bw',()=>{S.g-=p.bw;S.w+=10;});H0('bc',()=>{S.g-=p.bc;S.c+=10;});H0('bf',()=>{S.g-=p.bf;S.f+=10;});
+  }
+  else{
   const ob=k=>ordFor(k)?' 📜 замовлення ×2!':'';
   $('tlist').innerHTML=
    '<div class="row"><div class="nm"><b>'+(S.caravan?'🐂 Чумацька валка тут!':S.fair?'🎪 Ярмарок!':'Корчемний торг')+'</b><span>'+
