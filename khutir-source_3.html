@@ -87,7 +87,8 @@ html,body{height:100%;overflow:hidden;background:#241c12;font-family:system-ui,-
 <script>
 'use strict';
 // ===== КОНСТАНТИ =====
-const T=38, MW=64, MH=48, DAY=45000, SEAS=10;
+const T=38, MW=64, MH=48, DAY=300000, SEAS=10;
+const RDIN=4; // відступ бруківки від краю тайла з того боку, де шлях обривається
 const PHN=['День','Вечір','Ніч','Досвіток'], PHI=['☀️','🌆','🌙','🌄'];
 const BT2RES={pole:'f',khliv:'f',ryba:'f',drov:'w',glyn:'c',sol:'salt',rud:'o'};
 const CXX=32, CYY=24;
@@ -129,7 +130,7 @@ const BD={
 // Розбудова (рівень 2)
 const UP={
  drov:   {n2:'Пилорама',            cost:{w:20,c:15},      d2:'Механічна пила — рубає удвічі більше (+6 дерева). Відкриває місце для другого лісоруба на ділянці.'},
- vozov:  {n2:'Велика возовня',      cost:{w:24,c:21},      d2:'Друга стайня з возом — можна найняти другого візника, і добро звозитиметься вдвічі швидше.'},
+ vozov:  {n2:'Велика возовня',      cost:{w:24,c:21},      d2:'Друга стайня з возом — можна найняти другого візника, а вози на всьому хуторі беруть по 9 за раз замість 6.'},
  glyn:   {n2:'Цегельня',            cost:{w:20,c:10},      d2:'Обпалює цеглу — видобуток глини вдвічі (+6).'},
  rud:    {n2:'Домниця',             cost:{w:26,c:19},      d2:'Сиродутна піч — руди вдвічі (+4).'},
  ryba:   {n2:'Рибний стан',         cost:{w:28},           d2:'Невід і човни — риби вдвічі (+6).'},
@@ -194,13 +195,22 @@ function newGame(){
 }
 const cnt=t=>S.b.filter(b=>b.t===t&&!b.cd).length;
 const cntA=t=>S.b.filter(b=>b.t===t).length;
+const lv2=t=>S.b.some(b=>b.t===t&&b.l===2&&!b.cd); // хоч одна будівля цього типу розбудована до рівня 2
+const OUTCAP=()=>lv2('skl')?22:15; // мурована комора тримає більші купи, не гниючи
+const saltCap=()=>lv2('skl')?45:30;
 const cartCap=()=>S.b.reduce((s,b)=>s+(b.t==='vozov'&&!b.cd?1+(b.l===2&&b.wk2?1:0):0),0);
 const freeWorkers=()=>S.pop-S.b.filter(b=>b.wk).length-S.b.filter(b=>b.wk2).length;
 const pileOf=k=>S.b.reduce((s,b)=>s+((b.out&&BT2RES[b.t]===k)?b.out:0),0);
-const roadAt=(px,py)=>{const gx=(px/T)|0,gy=(py/T)|0;return S.b.some(b=>b.t==='road'&&b.x===gx&&b.y===gy);};
-const addRes=(k,a)=>{if(k==='salt')S.salt=Math.min(30,S.salt+a);else if(k==='o')S.o+=a;else S[k]+=a;};
+// сітка доріг: перебудовується раз на кадр у loop(), щоб пошук шляху під ногами був миттєвий
+let RG=null;
+function rebuildRG(){if(!RG||RG.length!==MW*MH)RG=new Uint8Array(MW*MH);else RG.fill(0);
+ S.b.forEach(b=>{if(b.t==='road'&&b.x>=0&&b.y>=0&&b.x<MW&&b.y<MH)RG[b.y*MW+b.x]=1;});}
+const roadG=(gx,gy)=>gx>=0&&gy>=0&&gx<MW&&gy<MH&&RG&&RG[gy*MW+gx]===1;
+const roadAt=(px,py)=>roadG((px/T)|0,(py/T)|0);
+const cartLoad=()=>S.b.some(b=>b.t==='vozov'&&b.l===2&&!b.cd)?9:6; // Велика возовня — більші вози на весь пул
+const addRes=(k,a)=>{if(k==='salt')S.salt=Math.min(saltCap(),S.salt+a);else if(k==='o')S.o+=a;else S[k]+=a;};
 const popMax=()=>2+S.b.filter(b=>b.t==='hata'&&!b.cd).reduce((s,b)=>s+(b.l===2?6:4),0);
-const defTot=()=>S.b.reduce((s,b)=>s+(b.cd?0:b.t==='kuznya'?(b.l===2?4:2):b.t==='vezha'?(b.l===2?5:3):b.t==='garm'?3:0),0)+Math.max(0,S.koz-S.away)+S.serd+S.strl;
+const defTot=()=>S.b.reduce((s,b)=>s+(b.cd?0:b.t==='kuznya'?(b.l===2?4:2):b.t==='vezha'?(b.l===2?5:3):b.t==='garm'?(b.l===2?5:3):0),0)+Math.max(0,S.koz-S.away)+S.serd+S.strl;
 const BIZT=['korchma','bazar','pasika','pek','sol','vitryak','kuznya','vozov']; // «бізнес»-будівлі для податку на промисел
 const bizVal=()=>S.b.reduce((s,b)=>s+(BIZT.includes(b.t)&&!b.cd?(b.l===2?2:1):0),0);
 const season=()=>Math.floor(((S.day-1)/SEAS))%4;
@@ -914,7 +924,7 @@ function renderPanel(){
   const asg=S.b.filter(b=>b.wk).length;
   let h=
    '<div class="row"><div class="nm"><b>Селяни: '+S.pop+(S.fam&&S.fam.length?' · 🧒 дітей: '+S.fam.length:'')+'</b><span>Робочі руки хутора'+(cnt('tserkva')?'. У родинах народжуються діти (виростають за кілька днів)':'. Постав церкву — заведуться родини')+'</span></div></div>'+
-   (cnt('vozov')?'<div class="row"><div class="nm"><b>🛒 Візники: '+cartCap()+'</b><span>Возять добро з далеких виробництв возами по 6</span></div></div>':'')+
+   (cnt('vozov')?'<div class="row"><div class="nm"><b>🛒 Візники: '+cartCap()+'</b><span>Возять добро з далеких виробництв возами по '+cartLoad()+'; дорогою добирають менші купи</span></div></div>':'')+
    (S.guards>0?'<div class="row"><div class="nm"><b>🛡 Вартові: '+S.guards+'</b><span>Козаки на вежах — бачать набіг за 2 дні</span></div></div>':'')+
    '<div class="row"><div class="nm"><b>⚒️ Робітники: '+asg+' з '+S.need+' місць · поденників: '+freeWorkers()+'</b><span>'+
     (asg<S.need?'⚠️ Частина будівель стоїть! Тапни по будівлі й постав робітника.':freeWorkers()>0?'Всі будівлі працюють, поденники носять урожай до комори.':'⚠️ Поденників нема — врожай нема кому носити, виробіток −20%!')+
@@ -1135,17 +1145,17 @@ function tap(sx,sy){
  if(buildSel){
   const b=BD[buildSel], sz=b.sz||1;
   if(b.road){
-   if(x<0||y<0||x>=MW||y>=MH||(map[y][x]!==0&&map[y][x]!==1&&map[y][x]!==5)){toast('Дорогу клади на траву чи стежку.');return;}
+   if(x<0||y<0||x>=MW||y>=MH||(map[y][x]!==0&&map[y][x]!==1&&map[y][x]!==5&&map[y][x]!==2&&map[y][x]!==6)){toast('Дорогу клади на траву чи стежку.');return;}
    if(S.b.some(q=>q.t==='road'&&q.x===x&&q.y===y)){toast('Тут вже дорога.');return;}
   }else if(buildSel==='vorota'){
-   // ворота стають на траву, стежку І на бруковану дорогу
-   if(x<0||y<0||x>=MW||y>=MH||(map[y][x]!==0&&map[y][x]!==1&&map[y][x]!==5)){toast('Ворота став на шлях або траву.');return;}
+   // ворота стають на траву, стежку І на бруковану дорогу (дерево на місці — зникає)
+   if(x<0||y<0||x>=MW||y>=MH||(map[y][x]!==0&&map[y][x]!==1&&map[y][x]!==5&&map[y][x]!==2&&map[y][x]!==6)){toast('Ворота став на шлях або траву.');return;}
    const rd=S.b.find(q=>q.t==='road'&&q.x===x&&q.y===y);
    if(rd)S.b.splice(S.b.indexOf(rd),1); // брама поглинає дорогу — прохід всередині
   }else{
   for(let dy=0;dy<sz;dy++)for(let dx=0;dx<sz;dx++){
    const mv=(x+dx>=MW||y+dy>=MH)?9:map[y+dy][x+dx];
-   if(mv!==0&&mv!==5){toast(sz>1?'Для лану треба вільний квадрат 2×2 трави.':'Тут не поставиш — потрібна вільна трава.');return;}}
+   if(mv!==0&&mv!==5&&mv!==2&&mv!==6){toast(sz>1?'Для лану треба вільний квадрат 2×2 трави.':'Тут не поставиш — потрібна вільна трава.');return;}}
   }
   if(b.ondec){let ok=0;
    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;
@@ -1155,7 +1165,9 @@ function tap(sx,sy){
    if(!ok){toast('Рибальню став біля річки!');return;}}
   if(!canPay(b.cost)){toast('Бракує ресурсів: '+costStr(b.cost));buildSel=null;$('hint').style.display='none';return;}
   pay(b.cost);
-  if(b.road){S.b.push({t:'road',x,y,l:1,cd:0});buildSel=null;$('hint').style.display='none';
+  if(b.road){
+   if(map[y][x]===2||map[y][x]===6){map[y][x]=0;dec[y][x]=0;TCKEY=-1;} // дерево на місці дороги зникає
+   S.b.push({t:'road',x,y,l:1,cd:0});buildSel=null;$('hint').style.display='none';
    if(!S._rdtip){S._rdtip=1;toast('🧱 Дорога прокладена — тапай далі, щоб тягнути шлях.');buildSel='road';$('hint').style.display='block';$('hint').textContent='Клади дорогу далі, або меню — скасувати.';}
    return;}
   const days=Object.values(b.cost).reduce((s,v)=>s+v,0)>=50?2:1;
@@ -1355,11 +1367,22 @@ function draw(t){
     cx.fillStyle='#b3aea3';cx.beginPath();cx.ellipse(px+T/2-2,py+T-11,3,2,0,0,7);cx.fill();}
   }
  }
- // дороги — підлога під усім
- S.b.forEach(b=>{if(b.t!=='road')return;const px=b.x*T,py=b.y*T;
-  cx.fillStyle=win?'#b8b4aa':'#9a938a';cx.fillRect(px+2,py+2,T-4,T-4);
-  cx.fillStyle=win?'#a6a298':'#867f76';
-  for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2)cx.fillRect(px+3+i*8,py+3+j*8,6,6);
+ // дороги — підлога під усім; краї підтягуються до сусідніх шляхів, тож бруківка зростається в суцільний тракт
+ S.b.forEach(b=>{if(b.t!=='road')return;
+  if(b.x<x0-1||b.x>x1+1||b.y<y0-1||b.y>y1+1)return;
+  const px=b.x*T,py=b.y*T,
+   l=px+(roadG(b.x-1,b.y)?0:RDIN), r=px+T-(roadG(b.x+1,b.y)?0:RDIN),
+   u=py+(roadG(b.x,b.y-1)?0:RDIN), d=py+T-(roadG(b.x,b.y+1)?0:RDIN);
+  cx.fillStyle=win?'#8f8b82':'#736c63'; // земля між камінням
+  cx.fillRect(l,u,r-l,d-u);
+  for(let j=0;j<6;j++)for(let i=0;i<6;i++){
+   const sx=px-3+(j%2?4:0)+i*8, sy=py-2+j*8, // ряди зі зсувом — камінь до каменю
+    ax=Math.max(l,sx),ay=Math.max(u,sy),bx=Math.min(r,sx+7),by=Math.min(d,sy+7);
+   if(bx<=ax||by<=ay)continue;
+   const h=(hsh(b.x*64+i,b.y*64+j)*3)|0;
+   cx.fillStyle=win?['#c6c2b8','#b8b4aa','#cfcbc1'][h]:['#a49d93','#948d84','#b0a99e'][h];
+   cx.fillRect(ax,ay,bx-ax,by-ay);
+  }
  });
  S.b.forEach(b=>{if(b.t==='road')return;if(b.x>=x0-1&&b.x<=x1+1&&b.y>=y0-1&&b.y<=y1+2){drawB(b,b.x*T,b.y*T,t,win,se);
   if(b.t==='drov'){
@@ -2392,45 +2415,90 @@ function drawGJ(b,t){
 }
 
 // ===== ВІЗНИКИ =====
+const RESC={w:'#8a6a42',c:'#b2705a',f:'#d9b45e',salt:'#efe9dc',o:'#79808a'}; // колір мішків у возі за родом добра
+const cLoad=c=>{let s=0;for(const k in c.cargo||{})s+=c.cargo[k];return s;};
+// ціль візника тримається координатами, а не посиланням на будівлю: S.carts іде в JSON-збереження, посилання б відв'язалось від S.b
+const jobB=c=>c.job&&S.b.find(b=>b.x===c.job.x&&b.y===c.job.y&&b.t===c.job.t&&!b.cd);
+const cartBusy=(c,b)=>S.carts.some(o=>o!==c&&o.job&&o.job.x===b.x&&o.job.y===b.y);
 function syncCarts(){
  const n=cartCap();
  if(!S.carts)S.carts=[];
- while(S.carts.length<n){const k=S.b.find(b=>b.t==='kryn');S.carts.push({x:k.x*T,y:k.y*T,tx:0,ty:0,job:null,load:0,wt:0});}
+ S.carts.forEach(c=>{ // старі збереження: одинарний вантаж c.load/c.rk → мішки по родах
+  if(!c.cargo){c.cargo=c.load>0?{[c.rk||'f']:c.load}:{};delete c.load;delete c.rk;}
+  if(c.job&&c.job.b){c.job=null;} // ціль зі старим посиланням на будівлю — перевибрати
+  if(c.rot===undefined)c.rot=0;});
+ while(S.carts.length<n){const k=S.b.find(b=>b.t==='kryn');S.carts.push({x:k.x*T,y:k.y*T,tx:0,ty:0,job:null,cargo:{},wt:0,rot:0,dir:1});}
  while(S.carts.length>n)S.carts.pop();
+}
+// куди їхати далі: порожній віз бере найбільшу й найдальшу купу (близькі рознесуть поденники), напівпорожній добирає сусідню по дорозі
+function cartPick(c,skl){
+ const got=cLoad(c);
+ if(cartLoad()-got<2)return null;
+ const cand=S.b.filter(b=>!b.cd&&BT2RES[b.t]&&(b.out||0)>=(got?2:4)&&!cartBusy(c,b)
+  &&(!got||Math.hypot(b.x*T-c.x,b.y*T-c.y)<10*T));
+ if(!cand.length)return null;
+ const sc=b=>got?-Math.hypot(b.x*T-c.x,b.y*T-c.y)/T:(b.out||0)*1.5+Math.hypot(b.x-skl.x,b.y-skl.y);
+ cand.sort((a,b)=>sc(b)-sc(a));
+ return cand[0];
 }
 function updateCart(c,dt,t){
  const skl=S.b.find(b=>b.t==='skl'&&!b.cd);
- if(!skl){return;}
+ if(!skl)return;
+ if(!c.cargo)c.cargo={};
  if(!c.job){
-  // шукає найдальшу повну купу (візник для далеких)
-  const wb=S.b.filter(b=>(b.out||0)>=4&&!b.cd);
-  if(wb.length){wb.sort((a,b)=>((b.out||0))-((a.out||0)));const b=wb[0];
-   c.job={b,ph:0};c.tx=b.x*T+T/2;c.ty=b.y*T+T/2;}
+  const b=cartPick(c,skl);
+  if(b){c.job={x:b.x,y:b.y,t:b.t,ph:0};c.tx=b.x*T+T/2;c.ty=b.y*T+T/2;}
+  else if(cLoad(c)>0){c.job={x:skl.x,y:skl.y,t:'skl',ph:1};c.tx=skl.x*T+T/2;c.ty=skl.y*T+T;}
   else return;
  }
  const d=Math.hypot(c.tx-c.x,c.ty-c.y);
- const sp=(roadAt(c.x,c.y)?5.5:3)*(dt/16);
- if(d>4){c.x+=(c.tx-c.x)/d*sp;c.y+=(c.ty-c.y)/d*sp;return;}
+ if(d>4){const st=Math.min(d,(roadAt(c.x,c.y)?5.5:3)*(dt/16));
+  c.x+=(c.tx-c.x)/d*st;c.y+=(c.ty-c.y)/d*st;c.rot+=st/4.2; // 4.2 — радіус колеса, тож оберт збігається з ходом
+  return;}
  if(c.job.ph===0){
-  const take=Math.min(6,c.job.b.out||0);
-  if(take<=0){c.job=null;return;}
-  c.job.b.out-=take;c.load=take;c.rk=BT2RES[c.job.b.t]||'f';c.job.ph=1;
-  c.tx=skl.x*T+T/2;c.ty=skl.y*T+T;
- }else{addRes(c.rk,c.load);c.load=0;c.job=null;}
+  const b=jobB(c);
+  if(b){const take=Math.min(cartLoad()-cLoad(c),b.out||0);
+   if(take>0){const k=BT2RES[b.t]||'f';c.cargo[k]=(c.cargo[k]||0)+take;b.out-=take;}}
+  c.job=null; // далі вирішить cartPick: ще одна купа по дорозі чи вже комора
+ }else{for(const k in c.cargo)if(c.cargo[k]>0)addRes(k,c.cargo[k]);
+  c.cargo={};c.job=null;}
 }
 function drawCart(c,t){
- const dx=c.tx-c.x, moving=Math.abs(dx)+Math.abs(c.ty-c.y)>4, dir=dx<0?-1:1;
- cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(c.x,c.y+5,11,3,0,0,7);cx.fill();
- // кінь
- cx.fillStyle='#6e5236';cx.beginPath();cx.ellipse(c.x+dir*7,c.y,7,4,0,0,7);cx.fill();
- cx.beginPath();cx.arc(c.x+dir*13,c.y-3,3,0,7);cx.fill();
- cx.fillRect(c.x+dir*10,c.y+3,2,4);cx.fillRect(c.x+dir*4,c.y+3,2,4);
- // віз
- cx.fillStyle='#8a6a42';cx.fillRect(c.x-dir*10,c.y-4,12,7);
- cx.strokeStyle='#5e4a34';cx.lineWidth=1.5;
- cx.beginPath();cx.arc(c.x-dir*9,c.y+4,3.5,0,7);cx.arc(c.x-dir*1,c.y+4,3.5,0,7);cx.stroke();cx.lineWidth=1;
- // вантаж
- if(c.load>0){cx.fillStyle='#c9b280';for(let i=0;i<Math.min(3,c.load);i++){cx.beginPath();cx.ellipse(c.x-dir*8+i*4,c.y-6,2.5,3,0,0,7);cx.fill();}}
+ const dx=c.tx-c.x, moving=c.job&&Math.abs(dx)+Math.abs(c.ty-c.y)>4;
+ if(Math.abs(dx)>.5)c.dir=dx<0?-1:1;
+ const dir=c.dir||1, g=moving?Math.sin(c.rot*.8):0, ld=cLoad(c);
+ cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(c.x,c.y+5,12,3.5,0,0,7);cx.fill();
+ cx.save();cx.translate(c.x,c.y);cx.scale(dir,1);
+ // кінь: далекі ноги темніші, ближні — в рись
+ cx.strokeStyle='#4a3722';cx.lineWidth=1.6;cx.beginPath();
+ cx.moveTo(11,1);cx.lineTo(11+g*2.2,8);cx.moveTo(4,1);cx.lineTo(4-g*2.2,8);cx.stroke();
+ cx.fillStyle='#6e5236';cx.beginPath();cx.ellipse(7,0,7,4.2,0,0,7);cx.fill(); // тулуб
+ cx.fillStyle='#7d5f3f';cx.beginPath();cx.moveTo(10,-1.5);cx.lineTo(13,-8);cx.lineTo(15.5,-7.5);cx.lineTo(13.5,-1);cx.closePath();cx.fill(); // шия
+ cx.beginPath();cx.ellipse(15.2,-8.2,3,2,-.35,0,7);cx.fill(); // голова
+ cx.beginPath();cx.moveTo(13.6,-9.6);cx.lineTo(14.2,-12);cx.lineTo(15,-9.6);cx.closePath();cx.fill(); // вухо
+ cx.fillStyle='#2f2114';cx.beginPath();cx.arc(17.4,-8.2,.8,0,7);cx.fill(); // храп
+ cx.fillStyle='#3d2c1c';cx.beginPath();cx.moveTo(10,-2);cx.lineTo(13,-8.4);cx.lineTo(14.2,-8);cx.lineTo(11.4,-1.6);cx.closePath();cx.fill(); // грива по шиї
+ cx.strokeStyle='#3d2c1c';cx.lineWidth=1.4;cx.beginPath();cx.moveTo(.6,-2);cx.quadraticCurveTo(-2.4,-.5+g,-1.6,3.5+g);cx.stroke(); // хвіст
+ cx.strokeStyle='#5c4630';cx.lineWidth=1.6;cx.beginPath();
+ cx.moveTo(10,1);cx.lineTo(10-g*2.2,8);cx.moveTo(4.6,1);cx.lineTo(4.6+g*2.2,8);cx.stroke(); // ближні ноги — поверх тулуба
+ // голоблі до воза
+ cx.strokeStyle='#6b5335';cx.lineWidth=1.2;cx.beginPath();cx.moveTo(9,1);cx.lineTo(-1,0);cx.stroke();
+ // віз: дощаний кузов з люшнями
+ cx.fillStyle='#8a6a42';cx.fillRect(-11,-5,11,8);
+ cx.fillStyle='#75592f';cx.fillRect(-11,-5,11,1.5);
+ cx.strokeStyle='#5e4a34';cx.lineWidth=.8;cx.beginPath();
+ for(let i=-8;i<0;i+=3){cx.moveTo(i,-5);cx.lineTo(i,3);}cx.stroke();
+ cx.strokeStyle='#6b5335';cx.lineWidth=1.4;cx.beginPath();cx.moveTo(-11,-5);cx.lineTo(-12,-8);cx.moveTo(-1,-5);cx.lineTo(0,-8);cx.stroke();
+ // вантаж — мішки за родом добра
+ if(ld>0){let i=0;for(const k in c.cargo){for(let j=0;j<c.cargo[k]&&i<4;j++,i++){
+   cx.fillStyle=RESC[k]||'#c9b280';cx.beginPath();cx.ellipse(-10+i*3,-7,2.2,2.8,0,0,7);cx.fill();}}}
+ // колеса зі спицями — котяться разом із ходою
+ [-9,-2].forEach(wx=>{cx.save();cx.translate(wx,4);cx.rotate(c.rot*dir);
+  cx.strokeStyle='#4a3a26';cx.lineWidth=1.6;cx.beginPath();cx.arc(0,0,4.2,0,7);cx.stroke();
+  cx.lineWidth=.9;cx.beginPath();
+  for(let i=0;i<3;i++){const a=i*Math.PI/3;cx.moveTo(-Math.cos(a)*3.6,-Math.sin(a)*3.6);cx.lineTo(Math.cos(a)*3.6,Math.sin(a)*3.6);}
+  cx.stroke();cx.restore();});
+ cx.restore();cx.lineWidth=1;
 }
 
 // ===== СІМ'Ї =====
@@ -2491,6 +2559,7 @@ function loadGame(str){
 let last=0,acc=0;
 function loop(t){
  const dt=Math.min(50,t-last);last=t;
+ rebuildRG(); // сітка доріг завжди свіжа: усе, що бігає й возить, звіряється з нею щокадру
  if(!paused){acc+=dt;if(acc>=DAY){acc-=DAY;dayTick();}}
  const ph=acc/DAY;
  // доба: день (0-.55) → вечір (.55-.72, сутінки до 50%) → ніч (.72-.92, згущується до 100%, тримається) → досвіток (.92-1, світлішає)
