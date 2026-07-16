@@ -1160,38 +1160,50 @@ function clampCam(){
 }
 mmv.addEventListener('pointerdown',e=>{const r=mmv.getBoundingClientRect();
  cam.x=(e.clientX-r.left)/r.width*MW*T-innerWidth/Z/2;cam.y=(e.clientY-r.top)/r.height*MH*T-innerHeight/Z/2;clampCam();});
+// ЄДИНЕ джерело правди «чи стане тут будівля» — і для tap(), і для підсвітки зони в draw().
+// Чиста функція: нічого не змінює (побічний ефект воріт, що поглинають дорогу, лишився в tap()).
+// Вартість тут НЕ перевіряється — вона не залежить від клітини; canPay() звіряють окремо.
+const FLAT=v=>v===0||v===5||v===2||v===6; // трава/пень/дерево/саджанець (дерево під забудовою зникає)
+function canPlace(t,x,y){
+ const b=BD[t];if(!b)return{ok:0,err:''};
+ if(x<0||y<0||x>=MW||y>=MH)return{ok:0,err:'За межами мапи.'};
+ const sz=b.sz||1;
+ if(b.road){
+  if(!FLAT(map[y][x])&&map[y][x]!==1)return{ok:0,err:'Дорогу клади на траву чи стежку.'};
+  if(roadG(x,y))return{ok:0,err:'Тут вже дорога.'};
+ }else if(t==='vorota'){
+  if(!FLAT(map[y][x])&&map[y][x]!==1)return{ok:0,err:'Ворота став на шлях або траву.'};
+ }else{
+  for(let dy=0;dy<sz;dy++)for(let dx=0;dx<sz;dx++){
+   const mv=(x+dx>=MW||y+dy>=MH)?9:map[y+dy][x+dx];
+   if(!FLAT(mv))return{ok:0,err:sz>1?'Для лану треба вільний квадрат 2×2 трави.':'Тут не поставиш — потрібна вільна трава.'};}
+ }
+ if(b.ondec){let ok=0;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;
+   if(nx>=0&&ny>=0&&nx<MW&&ny<MH&&dec[ny][nx]===b.ondec)ok=1;}
+  if(!ok)return{ok:0,err:b.ondec===3?'Глинище став на рудих плямах глини біля річки!':'Рудню став на іржавих багнах біля річки!'};}
+ if(b.water){let ok=0;[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>{const nx=x+d[0],ny=y+d[1];if(nx>=0&&ny>=0&&nx<MW&&ny<MH&&map[ny][nx]===3)ok=1;});
+  if(!ok)return{ok:0,err:'Рибальню став біля річки!'};}
+ return{ok:1,err:''};
+}
 function tap(sx,sy){
  const wx=sx/Z+cam.x, wy=sy/Z+cam.y;
  const x=Math.floor(wx/T),y=Math.floor(wy/T);
  if(x<0||y<0||x>=MW||y>=MH)return;
  if(buildSel){
   const b=BD[buildSel], sz=b.sz||1;
-  if(b.road){
-   if(x<0||y<0||x>=MW||y>=MH||(map[y][x]!==0&&map[y][x]!==1&&map[y][x]!==5&&map[y][x]!==2&&map[y][x]!==6)){toast('Дорогу клади на траву чи стежку.');return;}
-   if(S.b.some(q=>q.t==='road'&&q.x===x&&q.y===y)){toast('Тут вже дорога.');return;}
-  }else if(buildSel==='vorota'){
-   // ворота стають на траву, стежку І на бруковану дорогу (дерево на місці — зникає)
-   if(x<0||y<0||x>=MW||y>=MH||(map[y][x]!==0&&map[y][x]!==1&&map[y][x]!==5&&map[y][x]!==2&&map[y][x]!==6)){toast('Ворота став на шлях або траву.');return;}
-   const rd=S.b.find(q=>q.t==='road'&&q.x===x&&q.y===y);
-   if(rd)S.b.splice(S.b.indexOf(rd),1); // брама поглинає дорогу — прохід всередині
-  }else{
-  for(let dy=0;dy<sz;dy++)for(let dx=0;dx<sz;dx++){
-   const mv=(x+dx>=MW||y+dy>=MH)?9:map[y+dy][x+dx];
-   if(mv!==0&&mv!==5&&mv!==2&&mv!==6){toast(sz>1?'Для лану треба вільний квадрат 2×2 трави.':'Тут не поставиш — потрібна вільна трава.');return;}}
-  }
-  if(b.ondec){let ok=0;
-   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;
-    if(nx>=0&&ny>=0&&nx<MW&&ny<MH&&dec[ny][nx]===b.ondec)ok=1;}
-   if(!ok){toast(b.ondec===3?'Глинище став на рудих плямах глини біля річки!':'Рудню став на іржавих багнах біля річки!');return;}}
-  if(b.water){let ok=0;[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>{const nx=x+d[0],ny=y+d[1];if(nx>=0&&ny>=0&&nx<MW&&ny<MH&&map[ny][nx]===3)ok=1;});
-   if(!ok){toast('Рибальню став біля річки!');return;}}
+  const pl=canPlace(buildSel,x,y);
+  if(!pl.ok){toast(pl.err);return;}
+  if(buildSel==='vorota'){const rd=S.b.find(q=>q.t==='road'&&q.x===x&&q.y===y);
+   if(rd)S.b.splice(S.b.indexOf(rd),1);} // брама поглинає дорогу — прохід всередині
   if(!canPay(b.cost)){toast('Бракує ресурсів: '+costStr(b.cost));buildSel=null;$('hint').style.display='none';return;}
   pay(b.cost);
   if(b.road){
    if(map[y][x]===2||map[y][x]===6){map[y][x]=0;dec[y][x]=0;TCKEY=-1;} // дерево на місці дороги зникає
-   S.b.push({t:'road',x,y,l:1,cd:0});buildSel=null;$('hint').style.display='none';
-   if(!S._rdtip){S._rdtip=1;toast('🧱 Дорога прокладена — тапай далі, щоб тягнути шлях.');buildSel='road';$('hint').style.display='block';$('hint').textContent='Клади дорогу далі, або меню — скасувати.';}
-   return;}
+   S.b.push({t:'road',x,y,l:1,cd:0});RG[y*MW+x]=1; // RG одразу: canPlace() читає саме його, а два тапи можуть лягти між кадрами
+   if(!S._rdtip){S._rdtip=1;toast('🧱 Дорога прокладена — веди шлях далі пальцем.');}
+   $('hint').style.display='block';$('hint').textContent='Веди шлях далі (меню — стоп)';
+   return;} // buildSel лишається 'road' — шлях тягнеться далі, як і стіна
   const days=Object.values(b.cost).reduce((s,v)=>s+v,0)>=50?2:1;
   const nb={t:buildSel,x,y,l:1,cd:days,wk:0};
   if(buildSel==='pal'){nb.hp=4;nb.dir=BDIR;}
@@ -1360,6 +1372,19 @@ function draw(t){
  if(tcx){const sx=Math.max(0,cam.x),sy=Math.max(0,cam.y),
    sw=Math.min(MW*T-sx,innerWidth/Z+T),sh=Math.min(MH*T-sy,innerHeight/Z+T);
   cx.drawImage(TC,sx,sy,sw,sh,sx,sy,sw,sh);}
+ // підсвітка зони: на дотик ховера нема, тож показуємо ВСІ клітини, куди обране стане.
+ // Лише видима область (x0..x1/y0..y1) — обходити всю сітку MW*MH щокадру задорого.
+ if(buildSel&&!S.battle){
+  const bs=BD[buildSel],afford=canPay(bs.cost);
+  cx.fillStyle=afford?'rgba(150,210,110,.30)':'rgba(210,120,70,.24)'; // не по кишені — тепла барва, але зону все одно видно
+  cx.strokeStyle=afford?'rgba(190,240,150,.55)':'rgba(230,150,90,.45)';cx.lineWidth=1;
+  const sz=bs.sz||1;
+  for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++){
+   if(!canPlace(buildSel,xx,yy).ok)continue;
+   cx.fillRect(xx*T+1,yy*T+1,sz*T-2,sz*T-2);
+   cx.strokeRect(xx*T+1.5,yy*T+1.5,sz*T-3,sz*T-3);
+  }
+ }
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
   const m=map[y][x],px=x*T,py=y*T;
   if(m===3){ // хвилі поверх кешу
