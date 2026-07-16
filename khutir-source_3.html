@@ -90,7 +90,7 @@ html,body{height:100%;overflow:hidden;background:#241c12;font-family:system-ui,-
 const T=38, MW=90, MH=68, DAY=300000, SEAS=10;
 const RDIN=4; // відступ бруківки від краю тайла з того боку, де шлях обривається
 const PHN=['День','Вечір','Ніч','Досвіток'], PHI=['☀️','🌆','🌙','🌄'];
-const BT2RES={pole:'f',khliv:'f',ryba:'f',drov:'w',glyn:'c',sol:'salt',rud:'o'};
+const BT2RES={pole:'f',khliv:'f',ryba:'f',drov:'w',glyn:'c',sol:'salt',rud:'o',vyn:'hor'};
 const CXX=45, CYY=34;
 const SN=['Весна','Літо','Осінь','Зима'];
 const NMM=['Гнат','Северин','Панас','Остап','Тарас','Микита','Лесь','Демид','Юхим','Свирид','Охрім','Стецько'];
@@ -125,6 +125,7 @@ const BD={
  vitryak:{n:'Вітряк',       ic:'🌀', cost:{w:50,c:15},      d:'Поля дають на 50% більше. Меле зерно для пекарні.'},
  pek:    {n:'Пекарня',      ic:'🍞', cost:{w:25,c:38},      d:'Ланцюг: зерно→борошно→хліб. Щодня −4🌾 → +7₴. Потрібен вітряк.',req:'vitryak'},
  sol:    {n:'Солильня',     ic:'🧂', cost:{w:32,c:5},       d:'Ланцюг: риба→соління. Влітку відкладає запас (−2🌾 → +3🧂, до 30), взимку годує з нього. Потрібна рибальня.',req:'ryba'},
+ vyn:    {n:'Винокурня',    ic:'🍶', cost:{w:34,c:28},      d:'Ланцюг: збіжжя→брага→горілка. Щодня −5🌾 → +3🍶 (до 16). Збіжжя возити невигідно, а хлібне вино — найдорожчий крам на ярмарку. Корчма щодня випиває 1🍶 і підносить мораль. Потрібна Корчма.',req:'korchma'},
  tserkva:{n:'Церква',       ic:'⛪', cost:{w:38,c:52},      d:'+2 моралі щодня. Свята стають щедрішими.'},
  pasika: {n:'Пасіка',       ic:'🐝', cost:{w:22},           d:'+3₴/день медом (не взимку).'},
  garm:   {n:'Гарматна башта', ic:'💣', cost:{w:48,c:52},      d:'Кована гармата на валу. Влучає важким ядром по гурту орди — великий разовий урон, довга перезарядка. Потрібна Зброярня.',req:'kuznya',reqLvl:2},
@@ -136,6 +137,7 @@ const UP={
  glyn:   {n2:'Цегельня',            cost:{w:20,c:10},      d2:'Обпалює цеглу — видобуток глини вдвічі (+6).'},
  rud:    {n2:'Домниця',             cost:{w:26,c:19},      d2:'Сиродутна піч — руди вдвічі (+4).'},
  lyv:    {n2:'Велика ливарня',      cost:{w:26,c:30},      d2:'Друге горно й ковальські міхи — реманент кращий: здобувачі носять на 90% більше замість 50% (але горно їсть 3⛏ на день).'},
+ vyn:    {n2:'Ґуральня',            cost:{w:28,c:24},      d2:'Мідний перегінний куб — подвійна перегонка: −8🌾 → +5🍶 на день, і запас більший.'},
  ryba:   {n2:'Рибний стан',         cost:{w:28},           d2:'Невід і човни — риби вдвічі (+6).'},
  hata:   {n2:'Біла хата з садком', cost:{w:20,c:20},      d2:'+6 до люду. Вишневий садок коло хати.'},
  kuznya: {n2:'Зброярня',           cost:{w:36,c:39},      d2:'+4 оборони. Шаблі й самопали для козаків.'},
@@ -158,7 +160,7 @@ const UP={
 let S, map, dec, riv, vill, cam, paused=false, manualPause=false, buildSel=null, panel=null, BDIR=0;
 function newGame(){
  S={g:50,w:50,c:50,f:50, pop:5, koz:0, serd:0, mor:60, day:1, raidDay:14, raidsWon:0, raidN:0, qi:0, fair:0, caravan:0,
-    over:0, allDone:0, winterSurv:0, salt:0, kobzar:0, charm:0, charmP:0, away:0, awayDay:0, warn:0, need:0, log:[], sold:{w:0,c:0,f:0,s:0}, tol:1, ord:[], o:0, arm:0, fam:[], guards:0,
+    over:0, allDone:0, winterSurv:0, salt:0, kobzar:0, charm:0, charmP:0, away:0, awayDay:0, warn:0, need:0, log:[], sold:{w:0,c:0,f:0,s:0,h:0}, tol:1, ord:[], o:0, hor:0, arm:0, fam:[], guards:0,
     taxH:10, taxB:10, duty:0, strl:0, vet:0,
     nb:[{id:'v',n:'Хутір Вишневий',ic:'🌻',t:'Сусідній хутір, такі самі хлібороби, як і ми.',rel:60,agr:0,cd:0,tcd:0},
         {id:'s',n:'Маєток пана Однорога',ic:'🏰',t:'Шляхетський маєток — гоноровиті, але при грошах.',rel:30,agr:0,cd:0,tcd:0},
@@ -219,6 +221,7 @@ const remK=()=>{const b=S.b.find(x=>x.t==='lyv'&&!x.cd&&x.wk&&x.fed);return b?(b
 const carryOf=base=>Math.round(base*remK());
 const OUTCAP=()=>lv2('skl')?22:15; // мурована комора тримає більші купи, не гниючи
 const saltCap=()=>lv2('skl')?45:30;
+const horCap=()=>lv2('skl')?24:16; // горілки тримають менше за сіль — вона й дорожча, і випивається
 const cartCap=()=>S.b.reduce((s,b)=>s+(b.t==='vozov'&&!b.cd?1+(b.l===2&&b.wk2?1:0):0),0);
 const freeWorkers=()=>S.pop-S.b.filter(b=>b.wk).length-S.b.filter(b=>b.wk2).length;
 const pileOf=k=>S.b.reduce((s,b)=>s+((b.out&&BT2RES[b.t]===k)?b.out:0),0);
@@ -229,10 +232,10 @@ function rebuildRG(){if(!RG||RG.length!==MW*MH)RG=new Uint8Array(MW*MH);else RG.
 const roadG=(gx,gy)=>gx>=0&&gy>=0&&gx<MW&&gy<MH&&RG&&RG[gy*MW+gx]===1;
 const roadAt=(px,py)=>roadG((px/T)|0,(py/T)|0);
 const cartLoad=()=>S.b.some(b=>b.t==='vozov'&&b.l===2&&!b.cd)?9:6; // Велика возовня — більші вози на весь пул
-const addRes=(k,a)=>{if(k==='salt')S.salt=Math.min(saltCap(),S.salt+a);else if(k==='o')S.o+=a;else S[k]+=a;};
+const addRes=(k,a)=>{if(k==='salt')S.salt=Math.min(saltCap(),S.salt+a);else if(k==='hor')S.hor=Math.min(horCap(),S.hor+a);else if(k==='o')S.o+=a;else S[k]+=a;};
 const popMax=()=>2+S.b.filter(b=>b.t==='hata'&&!b.cd).reduce((s,b)=>s+(b.l===2?6:4),0);
 const defTot=()=>S.b.reduce((s,b)=>s+(b.cd?0:b.t==='kuznya'?(b.l===2?4:2):b.t==='vezha'?(b.l===2?5:3):b.t==='garm'?(b.l===2?5:3):0),0)+Math.max(0,S.koz-S.away)+S.serd+S.strl;
-const BIZT=['korchma','bazar','pasika','pek','sol','vitryak','kuznya','vozov','lyv']; // «бізнес»-будівлі для податку на промисел
+const BIZT=['korchma','bazar','pasika','pek','sol','vitryak','kuznya','vozov','lyv','vyn']; // «бізнес»-будівлі для податку на промисел
 const bizVal=()=>S.b.reduce((s,b)=>s+(BIZT.includes(b.t)&&!b.cd?(b.l===2?2:1):0),0);
 const season=()=>Math.floor(((S.day-1)/SEAS))%4;
 const allyBonus=()=>S.nb.some(n=>n.id!=='p'&&n.rel>=70)?2:0;
@@ -291,7 +294,7 @@ function qCheck(){
 // ===== ДЕНЬ =====
 const WORKT=['pole','drov','glyn','rud','khliv','ryba','pasika','pek','sol','korchma','bazar'];
 function calcNeed(){S.need=S.b.filter(b=>WORKT.includes(b.t)&&!b.cd).length;return S.need;}
-const RESIC={f:'🌾',w:'🪵',c:'🧱',g:'₴',salt:'🧂',o:'⛏'};
+const RESIC={f:'🌾',w:'🪵',c:'🧱',g:'₴',salt:'🧂',o:'⛏',hor:'🍶'};
 // живий виробіток «зараз» — та сама логіка, що й dayTick, але без побічних ефектів; 0, якщо нічого не виробляється
 function prodRate(b){
  if(b.cd||b.ucd)return null; // будується/розбудовується
@@ -311,6 +314,7 @@ function prodRate(b){
  if(b.t==='korchma')return b.wk?R((b.l===2?6:3)+xb,'g'):R(0,'g');
  if(b.t==='pek')return(b.wk&&cnt('vitryak')&&S.f>=4)?{amt:b.l===2?14:7,res:'g'}:R(0,'g');
  if(b.t==='sol')return(b.wk&&cnt('ryba')&&se!==3&&S.f>=(b.l===2?4:2)&&S.salt+(b.out||0)<saltCap())?{amt:b.l===2?6:3,res:'salt'}:R(0,'salt');
+ if(b.t==='vyn')return(b.wk&&cnt('korchma')&&S.f>=(b.l===2?8:5)&&S.hor+(b.out||0)<horCap())?{amt:b.l===2?5:3,res:'hor'}:R(0,'hor');
  if(b.t==='ryba'||b.t==='glyn'||b.t==='rud'){
   if(!b.wk)return{amt:0,res:BT2RES[b.t]||'w',approx:1};
   const cfg=GCFG[b.t], l2=b.l===2, work=l2?cfg.wl2:cfg.work;
@@ -445,6 +449,16 @@ function dayTick(){
  S.b.forEach(b=>{if(b.t!=='lyv'||b.cd)return;
   const need=b.l===2?3:2;
   if(b.wk&&S.o>=need){S.o-=need;b.fed=1;}else b.fed=0;});
+ // ланцюг: винокурня (збіжжя→брага→горілка). Сенс саме в згущенні: 5🌾 стають 3🍶,
+ // бо зерно возити невигідно, а хлібне вино — найдорожчий крам.
+ const vynB=S.b.find(b=>b.t==='vyn'&&!b.cd);
+ if(vynB&&vynB.wk&&cnt('korchma')){
+  const v2=vynB.l===2, need=v2?8:5, add=v2?5:3;
+  if(S.f>=need&&S.hor+(vynB.out||0)<horCap()){S.f-=need;vynB.out=(vynB.out||0)+add;}
+ }
+ // корчма випиває чарку й веселить хутір. Пити тільки коли мораль НЕ повна:
+ // інакше горілка тихо зникала б із запасу, який гравець беріг на продаж.
+ if(S.hor>0&&cnt('korchma')&&S.mor<100){S.hor--;S.mor=Math.min(100,S.mor+(lv2('korchma')?3:2));}
  // ланцюг: пекарня (зерно→борошно→хліб)
  const pekB=S.b.find(b=>b.t==='pek'&&!b.cd);
  if(pekB&&pekB.wk&&cnt('vitryak')&&S.f>=4){S.f-=4;S.g+=pekB.l===2?14:7;}
@@ -867,9 +881,9 @@ function afterRaid(){S.raidDay=S.day+(S.allDone?7:10)+(Math.random()*4|0);S.warn
 const ordFor=k=>S.ord.find(o=>o.k===k&&o.q>0);
 function prices(){const k=(S.caravan?1.5:1)*(S.fair?1.4:1), b=S.fair?.8:1, m=1+S.duty/100;
  const sat=g=>Math.max(.7,1-.03*(S.sold[g]||0));
- const base={w:12,c:10,f:18,s:22,a:30};
+ const base={w:12,c:10,f:18,s:22,a:30,h:34}; // горілка — найдорожчий крам: у тому й сенс винокурні
  const sell=g=>ordFor(g)?base[g]*2:Math.max(3,Math.round(base[g]*k*sat(g)));
- return{sw:Math.round(sell('w')),sc:Math.round(sell('c')),sf:Math.round(sell('f')),ss:Math.round(sell('s')),sa:Math.round(sell('a')),
+ return{sw:Math.round(sell('w')),sc:Math.round(sell('c')),sf:Math.round(sell('f')),ss:Math.round(sell('s')),sa:Math.round(sell('a')),sh:Math.round(sell('h')),
         bw:Math.round(20*b*m),bc:Math.round(17*b*m),bf:Math.round(28*b*m),ba:Math.round(25*m)};}
 function sellGood(k,amt,rev){
  const o=ordFor(k);
@@ -1022,6 +1036,7 @@ function renderPanel(){
    tradeRow('tc','Продати 10🧱'+ob('c'),'Глина на цеглу й печі','+'+p.sc+'🪙',S.c>=10)+
    tradeRow('tf','Продати 10🌾'+ob('f'),'Збіжжя на південь','+'+p.sf+'🪙',S.f>=10)+
    tradeRow('ts','Продати 5🧂'+ob('s'),'Солона риба — дорогий крам','+'+p.ss+'🪙',S.salt>=5)+
+   tradeRow('th','Продати 5🍶'+ob('h'),'Хлібне вино — найдорожчий крам','+'+p.sh+'🪙',S.hor>=5)+
    tradeRow('bw','Купити 10🪵','Як свого лісу бракує','−'+p.bw+'🪙',S.g>=p.bw)+
    tradeRow('bc','Купити 10🧱','Глина з сусідніх сіл','−'+p.bc+'🪙',S.g>=p.bc)+
    tradeRow('bf','Купити 10🌾','Про запас на зиму','−'+p.bf+'🪙',S.g>=p.bf)+
@@ -1030,6 +1045,7 @@ function renderPanel(){
   const H=(id,f)=>{const e=$(id);if(e)e.onclick=()=>{f();renderPanel();};};
   H('tw',()=>{S.w-=10;S.g+=p.sw;sellGood('w',10,p.sw);});H('tc',()=>{S.c-=10;S.g+=p.sc;sellGood('c',10,p.sc);});
   H('tf',()=>{S.f-=10;S.g+=p.sf;sellGood('f',10,p.sf);});H('ts',()=>{S.salt-=5;S.g+=p.ss;sellGood('s',5,p.ss);});
+  H('th',()=>{S.hor-=5;S.g+=p.sh;sellGood('h',5,p.sh);});
   H('bw',()=>{S.g-=p.bw;S.w+=10;});H('bc',()=>{S.g-=p.bc;S.c+=10;});
   H('bf',()=>{S.g-=p.bf;S.f+=10;});
   H('ta',()=>{S.arm-=1;S.g+=p.sa;sellGood('a',1,p.sa);});
@@ -1109,6 +1125,7 @@ function topbar(){
   '<span class="chip">🧱 <b>'+S.c+'</b>'+(pileOf('c')?'<span style="color:#9cbf58"> +'+pileOf('c')+'</span>':'')+'</span>'+
   '<span class="chip">🌾 <b>'+S.f+'</b>'+(pileOf('f')?'<span style="color:#9cbf58"> +'+pileOf('f')+'</span>':'')+'</span>'+
   (S.salt>0?'<span class="chip">🧂 <b>'+S.salt+'</b></span>':'')+
+  (S.hor>0?'<span class="chip">🍶 <b>'+S.hor+'</b></span>':'')+
   (S.o>0?'<span class="chip">⛏ <b>'+S.o+'</b></span>':'')+
   (S.arm>0?'<span class="chip">⚔ <b>'+S.arm+'</b></span>':'')+
   (S.guards>0?'<span class="chip">🛡 <b>'+S.guards+'</b></span>':'')+
@@ -2138,6 +2155,24 @@ function drawB(b,px,py,t,win,se){
   if(l2g)AR(px+35,py+32,4,4,'#2b2016');
   if(Math.sin(t/2600)>.92){cx.fillStyle='#ffb35a';cx.beginPath();cx.arc(px+(l2g?37:31),py+13,3,0,7);cx.fill();}
   break;}
+ case 'vyn':{
+  const l2y=b.l===2, st=.5+.5*Math.sin(t/900); // пара з куба
+  AR(px+4,py+34,30,4,'rgba(0,0,0,.2)');
+  ORR(px+4,py+16,28,18,'#7a6242');                        // зруб винокурні
+  for(let q=0;q<3;q++)AR(px+7+q*8,py+19,6,2,'#6a5238');
+  thatch2(px+3,py+12,30,5,win);                           // стріха
+  // Куб мусить контрастувати зі зрубом (#7a6242), інакше зливається зі стіною:
+  // рівень 1 — тьмяна лудженина, рівень 2 — жовта мідь.
+  const cu=l2y?'#c8862e':'#9a9490', cu2=l2y?'#e8ab4e':'#bdb8b3';
+  ORR(px+9,py+21,11,13,cu);                               // куб
+  cx.fillStyle=cu2;cx.beginPath();cx.arc(px+14.5,py+21,5.5,Math.PI,0);cx.fill(); // шолом куба
+  cx.strokeStyle=cu2;cx.lineWidth=2;                      // змійовик
+  cx.beginPath();cx.moveTo(px+19,py+20);cx.quadraticCurveTo(px+26,py+18,px+25,py+28);cx.stroke();cx.lineWidth=1;
+  AR(px+23,py+28,5,6,'#5a4a32');                          // бочка під сцідж
+  if(b.wk){cx.fillStyle='rgba(220,220,215,'+(.10+st*.16)+')';
+   cx.beginPath();cx.arc(px+14,py+13-st*4,2.5+st*1.5,0,7);cx.fill();}
+  if(l2y)AR(px+29,py+24,4,10,'#5a4a32');                  // друга бочка
+  break;}
  case 'lyv':{
   const l2l=b.l===2, fw=l2l?32:26, gl=.5+.5*Math.sin(t/420); // горно дихає міхами
   AR(px+3,py+34,fw+3,4,'rgba(0,0,0,.2)');
@@ -2692,6 +2727,7 @@ function loadGame(str){
    if(S.taxB===undefined)S.taxB=S.tax!==undefined?S.tax:10;
    delete S.tax;
    if(S.duty===undefined)S.duty=0;if(S.strl===undefined)S.strl=0;if(!S.vet)S.vet=0;
+   if(S.hor===undefined)S.hor=0;if(S.sold&&S.sold.h===undefined)S.sold.h=0; // горілка з'явилась пізніше
    if(!S.nb)S.nb=[{id:'v',n:'Хутір Вишневий',ic:'🌻',t:'Сусідній хутір, такі самі хлібороби, як і ми.',rel:60,agr:0,cd:0,tcd:0},
                   {id:'s',n:'Маєток пана Однорога',ic:'🏰',t:'Шляхетський маєток — гоноровиті, але при грошах.',rel:30,agr:0,cd:0,tcd:0},
                   {id:'p',n:'Степове займище',ic:'🏹',t:'Прикордонні зайди — норовливі й скорі до сварки.',rel:-10,agr:0,cd:0,tcd:0}];
