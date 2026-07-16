@@ -116,6 +116,7 @@ const BD={
  drov:   {n:'Дроворуб',     ic:'🪓', cost:{w:15},           d:'Хата лісоруба з ділянкою (рамка 11×11). Він сам ходить, рубає з коренем, носить колоди, а коли дерев мало — сіє насіння з гілок. Живий цикл лісу! Розбудуй — і найми другого лісоруба на ту саму ділянку.'},
  glyn:   {n:'Глинище',      ic:'🧱', cost:{w:15},           d:'Копач сам ходить до глиняної жили, довбає й носить. Ставити на рудих плямах біля річки.',ondec:3},
  rud:    {n:'Рудня',        ic:'⛏', cost:{w:24,c:8},       d:'Рудокоп сам ходить до багна, копає руду й носить до бази. Ставити на іржавих багнах.',ondec:4},
+ lyv:    {n:'Ливарня',       ic:'🔥', cost:{w:30,c:34},      d:'Ланцюг: руда→залізо→реманент. Щодня їсть 2⛏ і кує залізний реманент: УСІ здобувачі (дроворуб, глинище, рудня, рибальня) носять на 50% більше. Без руди горно холоне — бонусу нема. Потрібна Рудня.',req:'rud'},
  khliv:  {n:'Хлів',         ic:'🐄', cost:{w:20,c:10},      d:'+2 їжі/день (молоко та яйця, і взимку).'},
  ryba:   {n:'Рибальня',     ic:'🎣', cost:{w:25},           d:'Рибалка сам іде на берег, вудить і несе улов. Працює і взимку (ополонка). Ставити біля річки.',water:1},
  korchma:{n:'Корчма',       ic:'🍺', cost:{w:38,c:30},      d:'+3₴/день. Відкриває торгівлю з чумаками.'},
@@ -134,6 +135,7 @@ const UP={
  vozov:  {n2:'Велика возовня',      cost:{w:24,c:21},      d2:'Друга стайня з возом — можна найняти другого візника, а вози на всьому хуторі беруть по 9 за раз замість 6.'},
  glyn:   {n2:'Цегельня',            cost:{w:20,c:10},      d2:'Обпалює цеглу — видобуток глини вдвічі (+6).'},
  rud:    {n2:'Домниця',             cost:{w:26,c:19},      d2:'Сиродутна піч — руди вдвічі (+4).'},
+ lyv:    {n2:'Велика ливарня',      cost:{w:26,c:30},      d2:'Друге горно й ковальські міхи — реманент кращий: здобувачі носять на 90% більше замість 50% (але горно їсть 3⛏ на день).'},
  ryba:   {n2:'Рибний стан',         cost:{w:28},           d2:'Невід і човни — риби вдвічі (+6).'},
  hata:   {n2:'Біла хата з садком', cost:{w:20,c:20},      d2:'+6 до люду. Вишневий садок коло хати.'},
  kuznya: {n2:'Зброярня',           cost:{w:36,c:39},      d2:'+4 оборони. Шаблі й самопали для козаків.'},
@@ -206,6 +208,15 @@ function newGame(){
 const cnt=t=>S.b.filter(b=>b.t===t&&!b.cd).length;
 const cntA=t=>S.b.filter(b=>b.t===t).length;
 const lv2=t=>S.b.some(b=>b.t===t&&b.l===2&&!b.cd); // хоч одна будівля цього типу розбудована до рівня 2
+// Реманент: множник до здобичі ВСІХ живих здобувачів — той самий шаблон, що вітряк дає ланам.
+// Діє лише поки горно нагодоване рудою (b.fed виставляє dayTick) і при ливарні є коваль.
+// Хто міняє це число — мусить рушити ОБИДВА боки: updateGJ/updateLJ (реальна здобич) і
+// prodRate (те, що бачить гравець), інакше панель почне брехати.
+const remK=()=>{const b=S.b.find(x=>x.t==='lyv'&&!x.cd&&x.wk&&x.fed);return b?(b.l===2?1.9:1.5):1;};
+// Скільки робітник візьме за ходку. ОДНЕ місце, де реманент множиться й округлюється:
+// і жива здобич (updateGJ/updateLJ), і показник у панелі (prodRate) кличуть саме його,
+// тож розійтись вони не можуть навіть теоретично.
+const carryOf=base=>Math.round(base*remK());
 const OUTCAP=()=>lv2('skl')?22:15; // мурована комора тримає більші купи, не гниючи
 const saltCap=()=>lv2('skl')?45:30;
 const cartCap=()=>S.b.reduce((s,b)=>s+(b.t==='vozov'&&!b.cd?1+(b.l===2&&b.wk2?1:0):0),0);
@@ -221,7 +232,7 @@ const cartLoad=()=>S.b.some(b=>b.t==='vozov'&&b.l===2&&!b.cd)?9:6; // Велик
 const addRes=(k,a)=>{if(k==='salt')S.salt=Math.min(saltCap(),S.salt+a);else if(k==='o')S.o+=a;else S[k]+=a;};
 const popMax=()=>2+S.b.filter(b=>b.t==='hata'&&!b.cd).reduce((s,b)=>s+(b.l===2?6:4),0);
 const defTot=()=>S.b.reduce((s,b)=>s+(b.cd?0:b.t==='kuznya'?(b.l===2?4:2):b.t==='vezha'?(b.l===2?5:3):b.t==='garm'?(b.l===2?5:3):0),0)+Math.max(0,S.koz-S.away)+S.serd+S.strl;
-const BIZT=['korchma','bazar','pasika','pek','sol','vitryak','kuznya','vozov']; // «бізнес»-будівлі для податку на промисел
+const BIZT=['korchma','bazar','pasika','pek','sol','vitryak','kuznya','vozov','lyv']; // «бізнес»-будівлі для податку на промисел
 const bizVal=()=>S.b.reduce((s,b)=>s+(BIZT.includes(b.t)&&!b.cd?(b.l===2?2:1):0),0);
 const season=()=>Math.floor(((S.day-1)/SEAS))%4;
 const allyBonus=()=>S.nb.some(n=>n.id!=='p'&&n.rel>=70)?2:0;
@@ -302,13 +313,14 @@ function prodRate(b){
  if(b.t==='sol')return(b.wk&&cnt('ryba')&&se!==3&&S.f>=(b.l===2?4:2)&&S.salt+(b.out||0)<saltCap())?{amt:b.l===2?6:3,res:'salt'}:R(0,'salt');
  if(b.t==='ryba'||b.t==='glyn'||b.t==='rud'){
   if(!b.wk)return{amt:0,res:BT2RES[b.t]||'w',approx:1};
-  const cfg=GCFG[b.t], l2=b.l===2, amt=l2?cfg.al2:cfg.amt, work=l2?cfg.wl2:cfg.work;
+  const cfg=GCFG[b.t], l2=b.l===2, work=l2?cfg.wl2:cfg.work;
+  const amt=carryOf((l2?cfg.al2:cfg.amt)+xb); // xb — ветеранський +1, як в updateGJ (раніше тут губився)
   const cycle=work+1600; // + приблизна дорога туди-назад до вузла ресурсу
   return{amt:Math.max(0,Math.round(amt/(cycle/1000)*(DAY/1000)*mk)),res:BT2RES[b.t]||'w',approx:1};
  }
  if(b.t==='drov'){
   if(!b.wk)return{amt:0,res:'w',approx:1};
-  const chop=b.l===2?2400:3800, carry=xb?4:3, cycle=chop+2600;
+  const chop=b.l===2?2400:3800, carry=carryOf(xb?4:3), cycle=chop+2600;
   let amt=carry/(cycle/1000)*(DAY/1000)*(b.wk2?2:1);
   return{amt:Math.max(0,Math.round(amt*mk)),res:'w',approx:1};
  }
@@ -427,6 +439,12 @@ function dayTick(){
     toast('🥶 '+n+' зліг від застуди назавжди — дров не було!');}
    else toast('🥶 Дров нема — у хатах холод! Мораль −6.');}
  }
+ // ланцюг: ливарня (руда→залізо→реманент). Горно щодня їсть руду; наївшись — ставить
+ // b.fed, і remK() роздає бонус здобувачам. Нема руди/коваля — холоне й бонус гасне того ж дня.
+ // forEach, а не find: прапорець мусить дістатись КОЖНІЙ ливарні, бо холодна теж має згаснути.
+ S.b.forEach(b=>{if(b.t!=='lyv'||b.cd)return;
+  const need=b.l===2?3:2;
+  if(b.wk&&S.o>=need){S.o-=need;b.fed=1;}else b.fed=0;});
  // ланцюг: пекарня (зерно→борошно→хліб)
  const pekB=S.b.find(b=>b.t==='pek'&&!b.cd);
  if(pekB&&pekB.wk&&cnt('vitryak')&&S.f>=4){S.f-=4;S.g+=pekB.l===2?14:7;}
@@ -2120,6 +2138,20 @@ function drawB(b,px,py,t,win,se){
   if(l2g)AR(px+35,py+32,4,4,'#2b2016');
   if(Math.sin(t/2600)>.92){cx.fillStyle='#ffb35a';cx.beginPath();cx.arc(px+(l2g?37:31),py+13,3,0,7);cx.fill();}
   break;}
+ case 'lyv':{
+  const l2l=b.l===2, fw=l2l?32:26, gl=.5+.5*Math.sin(t/420); // горно дихає міхами
+  AR(px+3,py+34,fw+3,4,'rgba(0,0,0,.2)');
+  ORR(px+3,py+13,fw,21,'#6b6560');                        // мурований корпус
+  for(let q=0;q<3;q++)AR(px+6+q*8,py+16,6,3,'#5a544f');   // кладка
+  ORR(px+fw-5,py+1,7,13,'#5a544f');                       // комин
+  if(b.fed){ // горно живе рівно доти, доки в ньому є руда — видно з того боку мапи
+   cx.fillStyle='rgba(255,150,60,'+(.35+gl*.45)+')';cx.beginPath();cx.arc(px+12,py+27,5.5,0,7);cx.fill();
+   cx.fillStyle='rgba(255,230,150,'+(.4+gl*.5)+')';cx.beginPath();cx.arc(px+12,py+27,2.4,0,7);cx.fill();
+   cx.fillStyle='rgba(210,205,200,'+(.10+gl*.13)+')';cx.beginPath();cx.arc(px+fw-1.5,py-3-gl*3,3+gl*1.6,0,7);cx.fill();
+  }else AR(px+9,py+24,7,6,'#2b2016');                     // холодне горно — чорна паща
+  if(l2l)ORR(px+3,py+6,11,7,'#5a544f');                   // другі міхи
+  AR(px+fw-3,py+26,3,8,'#3a352f');
+  break;}
  case 'vitryak':{
   const l2v=b.l===2, tw=l2v?18:14, th=l2v?26:20, ty=l2v?8:14, bw=l2v?18:15;
   AR(px+8,py+34,l2v?26:20,4,'rgba(0,0,0,.2)');
@@ -2413,7 +2445,7 @@ function updateLJ(b,dt,t,key){
    L.tm-=dt;
    if(L.tm<=0){ // дерево впало разом з коренем — місце звільнене під траву
     map[L.tg.y][L.tg.x]=0;dec[L.tg.y][L.tg.x]=0;
-    L.carry=(b.wd>=15?4:3);
+    L.carry=carryOf(b.wd>=15?4:3);
     L.st='carry';
    }
    break;
@@ -2495,7 +2527,7 @@ function updateGJ(b,dt,t){
    break;}
   case 'work':
    G.tm-=dt;
-   if(G.tm<=0){G.carry=(b.l===2?cfg.al2:cfg.amt)+(b.wd>=15?1:0);G.st='carry';}
+   if(G.tm<=0){G.carry=carryOf((b.l===2?cfg.al2:cfg.amt)+(b.wd>=15?1:0));G.st='carry';}
    break;
   case 'carry':
    if(goTo(hx,hy)){b.out=(b.out||0)+G.carry;G.carry=0;G.st='seek';}
