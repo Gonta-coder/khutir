@@ -1105,11 +1105,18 @@ function topbar(){
 
 // ===== ВВЕДЕННЯ: пан, тап, щипок =====
 const ptrs=new Map();
-let panSt=null, pinchSt=null;
+let panSt=null, pinchSt=null, dragB=null;
+// Дорога й частокіл — це «малювання», тож одним пальцем їх ВЕДУТЬ, а не панорамують.
+// Плата за це: поки вони обрані, камера рухається лише двома пальцями (щипок) — інакше
+// не відрізнити «веду стіну» від «тягну мапу». Решта будівель поводиться як раніше.
+const CHAIN=t=>!!(t&&BD[t]&&(BD[t].road||t==='pal'));
 cv.addEventListener('pointerdown',e=>{
  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(ptrs.size===1)panSt={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,mv:0};
- if(ptrs.size===2){panSt=null;const p=[...ptrs.values()];
+ if(ptrs.size===1){
+  if(CHAIN(buildSel)){dragB={k:'',n:0};panSt=null;}
+  else{dragB=null;panSt={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,mv:0};}
+ }
+ if(ptrs.size===2){panSt=null;dragB=null;const p=[...ptrs.values()]; // другий палець — це щипок, не стіна
   pinchSt={d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),z:Z,mx:(p[0].x+p[1].x)/2,my:(p[0].y+p[1].y)/2};}
 });
 cv.addEventListener('pointermove',e=>{
@@ -1119,6 +1126,15 @@ cv.addEventListener('pointermove',e=>{
   const p=[...ptrs.values()];
   const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
   setZoom(pinchSt.z*d/pinchSt.d,pinchSt.mx,pinchSt.my);
+ }else if(dragB&&ptrs.size===1){
+  if(!CHAIN(buildSel)){dragB=null;return;} // скінчились ресурси — tap() зняв вибір
+  const x=Math.floor((e.clientX/Z+cam.x)/T),y=Math.floor((e.clientY/Z+cam.y)/T),k=x+','+y;
+  if(k===dragB.k)return; // та сама клітина — нічого не робимо
+  dragB.k=k;
+  // Мовчки пропускаємо непридатні клітини: без цього протягування через ліс
+  // засипало б гравця тостами «тут не поставиш».
+  if(!canPlace(buildSel,x,y).ok)return;
+  tap(e.clientX,e.clientY);dragB.n++;
  }else if(panSt){
   const dx=e.clientX-panSt.x,dy=e.clientY-panSt.y;
   if(Math.abs(dx)+Math.abs(dy)>7)panSt.mv=1;
@@ -1126,10 +1142,11 @@ cv.addEventListener('pointermove',e=>{
  }
 });
 function endPtr(e){
- if(panSt&&!panSt.mv&&ptrs.size===1)tap(e.clientX,e.clientY);
+ if(dragB){if(!dragB.n)tap(e.clientX,e.clientY);} // не зрушив з місця — це звичайний тап
+ else if(panSt&&!panSt.mv&&ptrs.size===1)tap(e.clientX,e.clientY);
  ptrs.delete(e.pointerId);
  if(ptrs.size<2)pinchSt=null;
- if(ptrs.size===0)panSt=null;
+ if(ptrs.size===0){panSt=null;dragB=null;}
  else if(ptrs.size===1){const p=[...ptrs.values()][0];panSt={x:p.x,y:p.y,cx:cam.x,cy:cam.y,mv:1};}
 }
 cv.addEventListener('pointerup',endPtr);
