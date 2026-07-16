@@ -2487,7 +2487,7 @@ function syncCarts(){
  S.carts.forEach(c=>{ // старі збереження: одинарний вантаж c.load/c.rk → мішки по родах
   if(!c.cargo){c.cargo=c.load>0?{[c.rk||'f']:c.load}:{};delete c.load;delete c.rk;}
   if(c.job&&c.job.b){c.job=null;} // ціль зі старим посиланням на будівлю — перевибрати
-  if(c.rot===undefined)c.rot=0;});
+  if(!Number.isFinite(c.rot))c.rot=0;});
  while(S.carts.length<n){const k=S.b.find(b=>b.t==='kryn')||{x:CXX,y:CYY};S.carts.push({x:k.x*T,y:k.y*T,tx:0,ty:0,job:null,cargo:{},wt:0,rot:0,dir:1});}
  while(S.carts.length>n)S.carts.pop();
 }
@@ -2505,7 +2505,6 @@ function cartPick(c,skl){
 function updateCart(c,dt,t){
  const skl=S.b.find(b=>b.t==='skl'&&!b.cd);
  if(!skl)return;
- if(!c.cargo)c.cargo={};
  if(!c.job){
   const b=cartPick(c,skl);
   if(b){c.job={x:b.x,y:b.y,t:b.t,ph:0};c.tx=b.x*T+T/2;c.ty=b.y*T+T/2;}
@@ -2611,7 +2610,7 @@ function loadGame(str){
                   {id:'s',n:'Маєток пана Однорога',ic:'🏰',t:'Шляхетський маєток — гоноровиті, але при грошах.',rel:30,agr:0,cd:0,tcd:0},
                   {id:'p',n:'Степове займище',ic:'🏹',t:'Прикордонні зайди — норовливі й скорі до сварки.',rel:-10,agr:0,cd:0,tcd:0}];
    else S.nb.forEach(n=>{if(n.tcd===undefined)n.tcd=0;if(n.cd===undefined)n.cd=0;});
-   vill=[];syncVill();
+   vill=[];syncVill();syncCarts(); // вози мігруємо одразу: до першого dayTick їх уже крутить loop()
    Z=Math.max(ZMIN,Math.min(1,innerWidth/(22*T)));
    cam={x:CXX*T-innerWidth/Z/2,y:CYY*T-innerHeight/Z/2};clampCam();
    paused=false;manualPause=false;buildSel=null;closePanels();TCKEY=-1;syncPauseBtn();hideModal();
