@@ -1484,13 +1484,14 @@ function draw(t){
  }}
  // собака бігає за людьми
  {const D=S.dog;
+ if(!manualPause){
  if(D.wt>0)D.wt-=16;
  else{
   if(!D.tx||Math.hypot(D.tx-D.x,D.ty-D.y)<6){
    const v=vill[(Math.random()*vill.length)|0];
    if(v){D.tx=v.x+10;D.ty=v.y;D.wt=400+Math.random()*1500;}
   }else{const dd=Math.hypot(D.tx-D.x,D.ty-D.y);D.x+=(D.tx-D.x)/dd*.55;D.y+=(D.ty-D.y)/dd*.55;}
- }
+ }}
  const wag=Math.sin(t/120)*2;
  cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(D.x,D.y+3,4,1.5,0,0,7);cx.fill();
  cx.fillStyle='#8a5c34';cx.beginPath();cx.ellipse(D.x,D.y,4.5,2.6,0,0,7);cx.fill();
@@ -1498,6 +1499,7 @@ function draw(t){
  cx.fillStyle='#6e4826';cx.fillRect(D.x+4,D.y-5.5,2,2.5);
  cx.strokeStyle='#8a5c34';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(D.x-4,D.y-1);cx.lineTo(D.x-7,D.y-4+wag);cx.stroke();cx.lineWidth=1;}
  vill.forEach(v=>{
+  if(!manualPause){
   // поденник: бере добро з купи біля будівлі й несе до комори
   const sklB=S.b.find(b=>b.t==='skl'&&!b.cd);
   if(!v.k&&!v.ch&&!v.job&&sklB&&Math.random()<.02){
@@ -1519,6 +1521,7 @@ function draw(t){
   }
   else{const d=Math.hypot(v.tx-v.x,v.ty-v.y),rd=roadAt(v.x,v.y)?2:1,s=v.sp/60*(win?.7:1)*(NGT>.5?.6:1)*(v.job?1.15:1)*rd;v.x+=(v.tx-v.x)/d*s;v.y+=(v.ty-v.y)/d*s;v.mv=1;}
   if(v.wt>0)v.mv=0;
+  }
   peep(v,t);
   if(v.job&&v.job.ph===1){ // мішок на плечі
    cx.fillStyle='#c9b280';cx.beginPath();cx.ellipse(v.x+4,v.y-10,3.5,4.5,.4,0,7);cx.fill();
@@ -2629,9 +2632,12 @@ function loadGame(str){
 }
 
 // ===== ЦИКЛ =====
-let last=0,acc=0;
+let last=0,acc=0,GT=0;
 function loop(t){
  const dt=Math.min(50,t-last);last=t;
+ // GT — ігровий годинник: стоїть на ручній паузі, тож із ним завмирає і рух, і анімація.
+ // Всі позначки часу (бій, вози, здобувачі) ставляться від нього, а не від реального t.
+ if(!manualPause)GT+=dt;
  rebuildRG(); // сітка доріг завжди свіжа: усе, що бігає й возить, звіряється з нею щокадру
  if(!paused){acc+=dt;if(acc>=DAY){acc-=DAY;dayTick();}}
  const ph=acc/DAY;
@@ -2641,18 +2647,20 @@ function loop(t){
  else if(ph<.85){NGT=.5+(ph-.72)/.13*.5;DPH=2;}
  else if(ph<.92){NGT=1;DPH=2;}
  else{NGT=Math.max(0,1-(ph-.92)/.08);DPH=3;}
- if(S.battle)simBattle(dt,t);
- else if(S.carts)S.carts.forEach(c=>updateCart(c,dt,t));
- if(!S.battle&&!paused)S.b.forEach(b=>{
-  if(b.cd||b.ucd)return;
-  if(b.t==='drov'){
-   if(b.wk)updateLJ(b,dt,t,'lj');
-   if(b.wk2)updateLJ(b,dt,t,'lj2');
-  }else if(GCFG[b.t]){
-   if(b.wk)updateGJ(b,dt,t);
-  }
- });
- draw(t);topbar();
+ if(!manualPause){
+  if(S.battle)simBattle(dt,GT);
+  else if(S.carts)S.carts.forEach(c=>updateCart(c,dt,GT));
+  if(!S.battle&&!paused)S.b.forEach(b=>{
+   if(b.cd||b.ucd)return;
+   if(b.t==='drov'){
+    if(b.wk)updateLJ(b,dt,GT,'lj');
+    if(b.wk2)updateLJ(b,dt,GT,'lj2');
+   }else if(GCFG[b.t]){
+    if(b.wk)updateGJ(b,dt,GT);
+   }
+  });
+ }
+ draw(GT);topbar();
  requestAnimationFrame(loop);
 }
 resize();newGame();
