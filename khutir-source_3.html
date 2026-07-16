@@ -872,6 +872,16 @@ function modal(h,p,btns){$('mbox').innerHTML='<h2>'+h+'</h2><p>'+p+'</p><div cla
  btns.filter(Boolean).forEach(([t,f])=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bx.append(b);});
  $('modal').style.display='flex';paused=true;}
 function hideModal(){$('modal').style.display='none';if(!S.over&&!S.battle&&!manualPause)paused=false;}
+// Половина вкладеного вертається розібраним матеріалом: помилковий тап не має коштувати
+// всієї корчми. Рівень 2 віддає ще й половину розбудови. Недобудоване (cd/ucd) — теж,
+// бо ресурси вже сплачено наперед.
+function refundOf(bb){
+ const r={},add=(c,m)=>{for(const k in c){const v=Math.floor(c[k]*m);if(v>0)r[k]=(r[k]||0)+v;}};
+ if(BD[bb.t])add(BD[bb.t].cost,.5);
+ if(bb.l===2&&UP[bb.t])add(UP[bb.t].cost,.5);
+ return r;
+}
+const demoLbl=bb=>{const rs=costStr(refundOf(bb));return '💥 Знести'+(rs?' (+'+rs+')':'');}; // видно, що вернеться, ДО знесення
 function demolish(bb){
  if(S.battle){toast('Не під час бою!');return;}
  const d=BD[bb.t], sz=(d&&d.sz)||1;
@@ -880,7 +890,9 @@ function demolish(bb){
   if(map[my]&&map[my][mx]===4)map[my][mx]=0;
  }
  S.b.splice(S.b.indexOf(bb),1);
- toast('💥 '+(d?d.n:'Будівля')+' знесена.');
+ const rf=refundOf(bb);for(const k in rf)addRes(k,rf[k]);
+ const rs=costStr(rf);
+ toast('💥 '+(d?d.n:'Будівля')+' знесена.'+(rs?' Вернуто: '+rs:''));
  chron((d?d.n:'Будівля')+' знесена.');
  TCKEY=-1;hideModal();syncVill();renderPanel();
 }
@@ -1242,14 +1254,14 @@ function tap(sx,sy){
   modal('🛡 '+(bb.l===2?'Дубовий частокіл':'Частокіл'),'Міцність: <b>'+bb.hp+' / '+maxHp+'</b>.'+(bb.hp<maxHp?' Палі порубані — залатай, поки орда не вернулась.':' Стоїть міцно.')+(bb.l===1?'<br><br>⬆️ <b>Розбудова: '+UP.pal.n2+'</b> (1 день)<br>'+UP.pal.d2:''),[
    bb.hp<maxHp?['🔧 Полагодити '+(maxHp-bb.hp)+'🪵',()=>{const need=maxHp-bb.hp;if(S.w>=need){S.w-=need;bb.hp=maxHp;toast('🔧 Частокіл залатано.');}else toast('Бракує дерева.');hideModal();}]:null,
    bb.l===1?['⬆️ '+costStr(UP.pal.cost),()=>{if(!canPay(UP.pal.cost)){toast('Бракує ресурсів: '+costStr(UP.pal.cost));return;}pay(UP.pal.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
-   ['💥 Знести',()=>demolish(bb)],
+   [demoLbl(bb),()=>demolish(bb)],
    ['Гаразд',hideModal]]);return;}
  if(bb.t==='vorota'){
   const maxHp=bb.l===2?14:8;
   modal('🚪 '+(bb.l===2?'Кована брама':'Ворота'),'Міцність: <b>'+bb.hp+' / '+maxHp+'</b>.'+(bb.hp<maxHp/2?' Стулки розбиті — латай, поки орда не вернулась.':' Стоять міцно.')+(bb.l===1?'<br><br>⬆️ <b>Розбудова: '+UP.vorota.n2+'</b> (1 день)<br>'+UP.vorota.d2:''),[
    bb.hp<maxHp?['🔧 Полагодити '+(maxHp-bb.hp)+'🪵',()=>{const need=maxHp-bb.hp;if(S.w>=need){S.w-=need;bb.hp=maxHp;toast('🔧 Ворота залатано.');}else toast('Бракує дерева.');hideModal();}]:null,
    bb.l===1?['⬆️ '+costStr(UP.vorota.cost),()=>{if(!canPay(UP.vorota.cost)){toast('Бракує ресурсів: '+costStr(UP.vorota.cost));return;}pay(UP.vorota.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
-   ['💥 Знести',()=>demolish(bb)],
+   [demoLbl(bb),()=>demolish(bb)],
    ['Гаразд',hideModal]]);return;}
  const d=BD[bb.t], u=UP[bb.t];
  if(bb.t==='drov'){
@@ -1270,7 +1282,7 @@ function tap(sx,sy){
         ['👤 Поставити',()=>{if(freeWorkers()>0){bb.wk=1;bb.wd=0;bb.wf=Math.random()<.4;bb.wn=nm(bb.wf);toast('🪓 '+bb.wn+' береться за сокиру!');hideModal();}else toast('Нема вільних рук!');}],
    bb.l===2&&bb.wk?(bb.wk2?['Зняти '+(bb.wn2||''),()=>{bb.wk2=0;bb.wn2=null;bb.lj2=null;hideModal();}]:
      ['👤 Найняти другого',()=>{if(freeWorkers()>0){bb.wk2=1;bb.wf2=Math.random()<.4;bb.wn2=nm(bb.wf2);toast('🪓 '+bb.wn2+' береться до другої сокири!');hideModal();}else toast('Нема вільних рук!');}]):null,
-   ['💥 Знести',()=>demolish(bb)],
+   [demoLbl(bb),()=>demolish(bb)],
    ['Гаразд',hideModal]]);
   return;
  }
@@ -1284,7 +1296,7 @@ function tap(sx,sy){
      pay(u.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
    bb.l===2?(bb.wk2?['Зняти '+(bb.wn2||'')+' з воза',()=>{bb.wk2=0;bb.wn2=null;hideModal();}]:
      ['👤 Найняти другого візника',()=>{if(freeWorkers()>0){bb.wk2=1;bb.wf2=Math.random()<.4;bb.wn2=nm(bb.wf2);toast('🛒 '+bb.wn2+' сідає на другий віз!');hideModal();}else toast('Нема вільних рук!');}]):null,
-   ['💥 Знести',()=>demolish(bb)],
+   [demoLbl(bb),()=>demolish(bb)],
    ['Гаразд',hideModal]]);
   return;
  }
@@ -1297,7 +1309,7 @@ function tap(sx,sy){
    [bb.fal?'🌱 Засіяти знов':'🌿 Лишити під пар',()=>{const wasFal=bb.fal;bb.fal=!bb.fal;if(wasFal)bb.gcd=2+(Math.random()<.5?0:1);toast(bb.fal?'🌿 Лан під паром — земля відпочине.':'🌱 Лан знову засіяно.');hideModal();}],
    bb.wk?['Зняти '+(bb.wn||''),()=>{bb.wk=0;bb.wd=0;bb.wn=null;hideModal();}]:
         ['👤 Поставити',()=>{if(freeWorkers()>0){bb.wk=1;bb.wd=0;bb.wf=Math.random()<.4;bb.wn=nm(bb.wf);toast('👤 '+bb.wn+' порає лан!');hideModal();}else toast('Нема вільних рук!');}],
-   ['💥 Знести',()=>demolish(bb)],
+   [demoLbl(bb),()=>demolish(bb)],
    ['Гаразд',hideModal]]);
   return;
  }
@@ -1314,11 +1326,11 @@ function tap(sx,sy){
      pay(u.cost);bb.ucd=1;
      toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}],
    wkBtn,
-   ['💥 Знести',()=>demolish(bb)],
+   [demoLbl(bb),()=>demolish(bb)],
    ['Гаразд',hideModal]]);
  }else{
   const nm=u&&bb.l===2?u.n2:d.n, ds=(u&&bb.l===2?u.d2:d.d)+wkTxt;
-  modal(d.ic+' '+nm,ds,[wkBtn,['💥 Знести',()=>demolish(bb)],['Гаразд',hideModal]]);
+  modal(d.ic+' '+nm,ds,[wkBtn,[demoLbl(bb),()=>demolish(bb)],['Гаразд',hideModal]]);
  }
 }
 
