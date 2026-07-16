@@ -219,6 +219,13 @@ const remK=()=>{const b=S.b.find(x=>x.t==='lyv'&&!x.cd&&x.wk&&x.fed);return b?(b
 // і жива здобич (updateGJ/updateLJ), і показник у панелі (prodRate) кличуть саме його,
 // тож розійтись вони не можуть навіть теоретично.
 const carryOf=base=>Math.round(base*remK());
+// Тачка. Коли вивозити нема кому — ні вільних рук (усі при будівлях), ні жодного воза —
+// робітник сам береться за тачку зі свого двору й везе купу до комори. Без цього добро
+// лежало б коло будівлі до OUTCAP() і гнило, поки він за два кроки далі спокійно рубає.
+const HAULMIN=6;  // менша купа не варта ходки — таку рознесуть і без тачки
+const BARROW=10;  // у тачці більше, ніж в оберемку на плечі
+const noHaulers=()=>!cartCap()&&!vill.some(v=>!v.k&&!v.ch);
+const needHaul=b=>(b.out||0)>=HAULMIN&&noHaulers()&&S.b.some(x=>x.t==='skl'&&!x.cd);
 const OUTCAP=()=>lv2('skl')?22:15; // мурована комора тримає більші купи, не гниючи
 const saltCap=()=>lv2('skl')?45:30;
 const horCap=()=>lv2('skl')?24:16; // горілки тримають менше за сіль — вона й дорожча, і випивається
@@ -1495,24 +1502,29 @@ function draw(t){
    cx.fillRect(ax,ay,bx-ax,by-ay);
   }
  });
- S.b.forEach(b=>{if(b.t==='road')return;if(b.x>=x0-1&&b.x<=x1+1&&b.y>=y0-1&&b.y<=y1+2){drawB(b,b.x*T,b.y*T,t,win,se);
+ // Видимість будівлі й видимість ЇЇ робітника — різні речі: з тачкою робітник відходить
+ // від свого двору аж до комори, тож відсікати його по клітині будівлі не можна — щез би
+ // просто посеред поля, щойно двір виїде за край екрана.
+ const seen=o=>o&&o.x>=cam.x-T&&o.x<=cam.x+innerWidth/Z+T&&o.y>=cam.y-T&&o.y<=cam.y+innerHeight/Z+T;
+ S.b.forEach(b=>{if(b.t==='road')return;
+  const vis=b.x>=x0-1&&b.x<=x1+1&&b.y>=y0-1&&b.y<=y1+2;
+  if(vis)drawB(b,b.x*T,b.y*T,t,win,se);
   if(b.t==='drov'){
-   cx.strokeStyle='rgba(160,200,120,.28)';cx.setLineDash([5,5]);
-   cx.strokeRect((b.x-LJR)*T,(b.y-LJR)*T,(LJR*2+1)*T,(LJR*2+1)*T);cx.setLineDash([]);
-   if(b.wk&&!b.cd)drawLJ(b,t,'lj');
-   if(b.wk2&&!b.cd)drawLJ(b,t,'lj2');
+   if(vis){cx.strokeStyle='rgba(160,200,120,.28)';cx.setLineDash([5,5]);
+    cx.strokeRect((b.x-LJR)*T,(b.y-LJR)*T,(LJR*2+1)*T,(LJR*2+1)*T);cx.setLineDash([]);}
+   if(b.wk&&!b.cd&&(vis||seen(b.lj)))drawLJ(b,t,'lj');
+   if(b.wk2&&!b.cd&&(vis||seen(b.lj2)))drawLJ(b,t,'lj2');
   }else if(GCFG[b.t]){
-   if(b.wk&&!b.cd)drawGJ(b,t);
-  }else workerAt(b,t);
-  if((b.out||0)>0&&b.t!=='pole'&&b.t!=='drov'){ // купа добра поруч
+   if(b.wk&&!b.cd&&(vis||seen(b.gj)))drawGJ(b,t);
+  }else if(vis)workerAt(b,t);
+  if(vis&&(b.out||0)>0&&b.t!=='pole'&&b.t!=='drov'){ // купа добра поруч
    const n=Math.min(4,Math.ceil(b.out/4)),bx2=b.x*T+T+2,by2=b.y*T+T-6;
    for(let i=0;i<n;i++){
     cx.fillStyle=i%2?'#c9b280':'#b8a070';
     cx.beginPath();cx.ellipse(bx2+((i%2)*7),by2-(i>>1)*6,4,4.5,.2,0,7);cx.fill();
     cx.strokeStyle='#96825c';cx.beginPath();cx.moveTo(bx2+((i%2)*7)-2,by2-(i>>1)*6-4);cx.lineTo(bx2+((i%2)*7)+2,by2-(i>>1)*6-4);cx.stroke();}
   }
-  if(b.t==='pole'&&(b.out||0)>0&&b.harv){ // снопи на лані вже намальовані копами
-  }}});
+ });
  // ---- битва ----
  if(S.battle){
   const B=S.battle;
@@ -2464,6 +2476,8 @@ function updateLJ(b,dt,t,key){
   L.x+=(tx-L.x)/d*spd;L.y+=(ty-L.y)/d*spd;return false;};
  switch(L.st){
   case 'seek':{
+   // купа росте, а вивозити нема кому — кидаємо сокиру й беремось за тачку
+   if(needHaul(b)){L.carry=Math.min(BARROW,b.out);b.out-=L.carry;L.st='go_haul';break;}
    const trees=ljCount(b,'tree');
    if(trees>=4){const tg=ljScan(b,'tree',ex);if(tg){L.tg=tg;L.st='go_chop';}else L.st='rest';}
    else{const tg=ljScan(b,'plant',ex); // засаджує кожну вільну клітинку ділянки, без ліміту
@@ -2498,16 +2512,37 @@ function updateLJ(b,dt,t,key){
   case 'carry':
    if(goTo(hx,hy)){b.out=(b.out||0)+L.carry;L.carry=0;L.st='seek';}
    break;
+  case 'go_haul':{ // везе тачку до комори власноруч
+   const k=S.b.find(x=>x.t==='skl'&&!x.cd);
+   if(!k){b.out=(b.out||0)+L.carry;L.carry=0;L.st='seek';break;} // комору знесли по дорозі — вертаємо в купу
+   if(goTo(k.x*T+T/2,k.y*T+T+2)){addRes(BT2RES[b.t]||'w',L.carry);L.carry=0;L.st='seek';}
+   break;}
   case 'rest':
    goTo(hx,hy);
    L.tm+=dt;if(L.tm>2500){L.st='seek';L.tm=0;}
    break;
  }
 }
+// Тачка — спільна для лісоруба й здобувачів: за неї береться будь-хто, кому нема кому вивезти.
+// dir беремо з напрямку на комору, бо ці робітники не тримають вектора руху.
+function barrow(x,y,dir,res,t){
+ const bob=Math.abs(Math.sin(t/140));
+ cx.save();cx.translate(x,y+bob);cx.scale(dir,1);
+ cx.strokeStyle='#6b4a2a';cx.lineWidth=1.6;              // голоблі з рук до кузова
+ cx.beginPath();cx.moveTo(1,-5);cx.lineTo(10,-1);cx.stroke();cx.lineWidth=1;
+ cx.fillStyle='#8a6538';cx.fillRect(6,-7,12,6);          // кузов
+ cx.fillStyle='#6b4a2a';cx.fillRect(6,-7,12,1.5);
+ cx.fillStyle=RESC[res]||'#c9b280';                      // добро горою
+ cx.beginPath();cx.ellipse(12,-8,5,2.6,0,0,7);cx.fill();
+ cx.fillStyle='#2b2016';cx.beginPath();cx.arc(16,2,3.2,0,7);cx.fill();   // колесо
+ cx.fillStyle='#6b5335';cx.beginPath();cx.arc(16,2,1.3,0,7);cx.fill();
+ cx.restore();
+}
+const haulDir=(o)=>{const k=S.b.find(x=>x.t==='skl'&&!x.cd);return(k&&k.x*T+T/2<o.x)?-1:1;};
 function drawLJ(b,t,key){
  key=key||'lj';
  if(!b[key])return;
- const L=b[key], mv=L.st==='go_chop'||L.st==='go_plant'||L.st==='carry';
+ const L=b[key], mv=L.st==='go_chop'||L.st==='go_plant'||L.st==='carry'||L.st==='go_haul';
  peep({x:L.x,y:L.y,k:false,f:key==='lj2'?!!b.wf2:!!b.wf,mv,ch:false,sd:b.x*13+b.y*7+(key==='lj2'?1:0)},t);
  if(L.st==='chop'){ // замах сокирою + тріски
   const sw=Math.sin(t/130);
@@ -2518,6 +2553,8 @@ function drawLJ(b,t,key){
  }else if(L.st==='plant'){ // нахилився садити
   cx.fillStyle='#5a9c3f';cx.fillRect(L.x+4,L.y-2,2,4);
   cx.strokeStyle='#e8b98a';cx.beginPath();cx.moveTo(L.x+2,L.y-6);cx.lineTo(L.x+5,L.y);cx.stroke();
+ }else if(L.st==='go_haul'&&L.carry){ // сам повіз тачку до комори
+  barrow(L.x,L.y,haulDir(L),'w',t);
  }else if(L.st==='carry'&&L.carry){ // колода на плечі
   cx.fillStyle='#8a6538';cx.save();cx.translate(L.x,L.y-11);cx.rotate(-.25);
   cx.fillRect(-8,-2,17,4);cx.fillStyle='#c9a86e';cx.beginPath();cx.arc(9,0,2,0,7);cx.fill();cx.restore();
@@ -2551,6 +2588,7 @@ function updateGJ(b,dt,t){
   if(d<5)return true;G.x+=(tx-G.x)/d*spd;G.y+=(ty-G.y)/d*spd;return false;};
  switch(G.st){
   case 'seek':{
+   if(needHaul(b)){G.carry=Math.min(BARROW,b.out);b.out-=G.carry;G.st='go_haul';break;}
    const nd=gNode(b,cfg);
    if(nd){G.tg=nd;G.st='go';}else{G.st='rest';G.tm=0;}
    break;}
@@ -2567,6 +2605,11 @@ function updateGJ(b,dt,t){
   case 'carry':
    if(goTo(hx,hy)){b.out=(b.out||0)+G.carry;G.carry=0;G.st='seek';}
    break;
+  case 'go_haul':{ // везе тачку до комори власноруч
+   const k=S.b.find(x=>x.t==='skl'&&!x.cd);
+   if(!k){b.out=(b.out||0)+G.carry;G.carry=0;G.st='seek';break;}
+   if(goTo(k.x*T+T/2,k.y*T+T+2)){addRes(BT2RES[b.t]||'w',G.carry);G.carry=0;G.st='seek';}
+   break;}
   case 'rest':
    goTo(hx,hy);G.tm+=dt;if(G.tm>3000){G.st='seek';}
    break;
@@ -2574,8 +2617,9 @@ function updateGJ(b,dt,t){
 }
 function drawGJ(b,t){
  if(!b.gj)return;
- const G=b.gj, mv=G.st==='go'||G.st==='carry';
+ const G=b.gj, mv=G.st==='go'||G.st==='carry'||G.st==='go_haul';
  peep({x:G.x,y:G.y,k:false,f:!!b.wf,mv,ch:false,sd:b.x*13+b.y*7},t);
+ if(G.st==='go_haul'&&G.carry)barrow(G.x,G.y,haulDir(G),BT2RES[b.t]||'c',t);
  if(G.st==='work'){
   if(b.t==='ryba'){ // вудить: вудка до води + поплавець
    const dir=G.tg&&G.tg.x*T<G.x?-1:1;
@@ -2597,7 +2641,7 @@ function drawGJ(b,t){
 }
 
 // ===== ВІЗНИКИ =====
-const RESC={w:'#8a6a42',c:'#b2705a',f:'#d9b45e',salt:'#efe9dc',o:'#79808a'}; // колір мішків у возі за родом добра
+const RESC={w:'#8a6a42',c:'#b2705a',f:'#d9b45e',salt:'#efe9dc',o:'#79808a',hor:'#8fb894'}; // колір мішків у возі за родом добра
 const cLoad=c=>{let s=0;for(const k in c.cargo||{})s+=c.cargo[k];return s;};
 // ціль візника тримається координатами, а не посиланням на будівлю: S.carts іде в JSON-збереження, посилання б відв'язалось від S.b
 const jobB=c=>c.job&&S.b.find(b=>b.x===c.job.x&&b.y===c.job.y&&b.t===c.job.t&&!b.cd);
