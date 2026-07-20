@@ -87,9 +87,15 @@ html,body{height:100%;overflow:hidden;background:#241c12;font-family:system-ui,-
 <script>
 'use strict';
 // ===== КОНСТАНТИ =====
-const VER='1.2.0', VERD='18.07.2026'; // версія гри й дата останнього оновлення. ОНОВЛЮЙ їх при кожній помітній зміні — показуються при старті й у панелі «Меню»
+const VER='1.5.2', VERD='18.07.2026'; // версія гри й дата останнього оновлення. ОНОВЛЮЙ їх при кожній помітній зміні — показуються при старті й у панелі «Меню»
 const T=38, MW=90, MH=68, DAY=300000, SEAS=10;
 const RDIN=4; // відступ бруківки від краю тайла з того боку, де шлях обривається
+const BUILDMS=30000; // будь-яка будівля/розбудова зводиться 30с РЕАЛЬНОГО часу (лічильник b.cd/b.ucd тепер у мс, а не в добах — крутиться в loop() від GT, а не в dayTick())
+const WEARON=1, WEARTAU=35000; // поріг, за яким тайл стає протоптаною стежкою, і час згасання накопиченої «протоптаності» (стежки лягають на живі маршрути, випадкове блукання швидко заростає)
+// Внесок одного проходу тайлом навмисно НИЖЧИЙ за WEARON: разовий прохід не протоптує —
+// стежка лягає лише там, де КОЖЕН цикл ходять тими самими тайлами (робітник двір↔родовище,
+// віз двір↔комора). Випадкове блукання селян торкає тайл раз і згасає, не лишаючи сліду.
+const TRAFV=.02, TRAFW=.0013, TRAFC=.002; // за кадр: селянин, робітник (×dt), віз (×dt)
 const PHN=['День','Вечір','Ніч','Досвіток'], PHI=['☀️','🌆','🌙','🌄'];
 const BT2RES={pole:'f',khliv:'f',ryba:'f',drov:'w',glyn:'c',sol:'salt',rud:'o',vyn:'hor',vug:'coal',lyv:'iron'};
 const CXX=45, CYY=34;
@@ -111,9 +117,10 @@ const BD={
  vozov:  {n:'Возовня',       ic:'🛒', cost:{w:20,c:10},      d:'Стайня з підводою. Візник збирає добро з ДАЛЕКИХ виробництв возами (12 за раз) — швидше за пішого. Розбудуй — і найми другого візника з возом.'},
  hata:   {n:'Хата-мазанка', ic:'🏠', cost:{w:20,c:15},      d:'+4 до люду. Білі стіни, солом’яна стріха, дим з комина.'},
  pole:   {n:'Поле',         ic:'🌾', cost:{w:10,f:8},       d:'Лан 2×2. Городина потроху годує влітку, а восени — ЖНИВА (великий урожай). Земля виснажується: давай їй пар.',sz:2},
- road:   {n:'Брукована дорога', ic:'🧱', cost:{c:3},           d:'Кам’яний шлях. Люди й візники по ньому вдвічі прудкіші. Веди від комори до виробництв.',road:1},
+ road:   {n:'Брукована дорога', ic:'🧱', cost:{c:3},           d:'Кам’яний шлях — люди й візники по ньому вдвічі прудкіші (стежка, протоптана ходьбою, дає лише ×1.45). Веди від комори до виробництв. Відкривається, коли стане Комора.',road:1},
  vorota: {n:'Ворота',        ic:'🚪', cost:{w:15,c:5},       d:'Міцна брама у валу (міцність 8). Тримає орду вдвічі довше за частокіл.'},
  pal:    {n:'Частокіл',      ic:'🛡', cost:{w:8},            d:'Загострені палі (міцність 4). Орда мусить рубати їх, поки вежі стріляють. Постав кільцем — матимеш укріпрайон.'},
+ smol:   {n:'Смолоскип',     ic:'🔥', cost:{w:2},            d:'Смоляний факел на стовпі. Вночі кидає тепле світло на вулицю — люди почуваються безпечніше (мораль), а вовки бояться вогню. Став ланцюгом уздовж доріг (тягни пальцем). Ставиться миттєво.',torch:1},
  drov:   {n:'Дроворуб',     ic:'🪓', cost:{w:15},           d:'Хата лісоруба з ділянкою (рамка 11×11). Він сам ходить, рубає з коренем, носить колоди, а коли дерев мало — сіє насіння з гілок. Живий цикл лісу! Розбудуй — і найми другого лісоруба на ту саму ділянку.'},
  glyn:   {n:'Глинище',      ic:'🧱', cost:{w:15},           d:'Копач сам ходить до глиняної жили, довбає й носить. Ставити на рудих плямах біля річки.',ondec:3},
  rud:    {n:'Рудня',        ic:'⛏', cost:{w:24,c:8},       d:'Рудокоп сам ходить до багна, копає руду й носить до бази. Ставити на іржавих багнах.',ondec:4},
@@ -147,6 +154,7 @@ const UP={
  korchma:{n2:'Заїжджий двір',      cost:{w:42,c:38},      d2:'+6₴/день. Чумаки спиняються частіше (кожні 5 днів).'},
  vezha:  {n2:'Кам’яна вежа',       cost:{w:23,c:42},      d2:'+5 оборони. Мурована, з гарматкою.'},
  pal:    {n2:'Дубовий частокіл',   cost:{w:15,c:5},       d2:'Товщі, просмолені палі. Міцність +4 (разом 8).'},
+ smol:   {n2:'Кутий ліхтар',        cost:{w:3,c:3},        d2:'Засклений ліхтар на різьбленому стовпі — світить удвічі ширше і яскравіше, і надійніше відлякує нічну звірину.'},
  vorota: {n2:'Кована брама',       cost:{w:16,c:19},      d2:'Стулки оковані залізом. Міцність +6 (разом 14).'},
  skl:    {n2:'Мурована комора',    cost:{w:20,c:16},      d2:'Кам’яні стіни й черепиця — купи на подвір’ях чекають довше, не гниючи (місткість +7, разом 22), і сіль можна тримати більше (+15, разом 45).'},
  bazar:  {n2:'Критий торг',        cost:{w:26,c:20},      d2:'Дашки й прилавки під дахом — удвічі більше люду скуповується, удвічі більший дохід з продажу харчу.'},
@@ -200,6 +208,7 @@ function newGame(){
  for(let y=2;y<MH-2&&S.gus.length<4;y++){const x=riv[y]+2;
   if(x<MW&&map[y][x]===0&&Math.random()<.4)S.gus.push({x:x*T+T/2,y:y*T+T/2,ph:Math.random()*9});}
  S.dog={x:CXX*T,y:CYY*T,tx:0,ty:0,wt:0};
+ TRAF.fill(0); // нове село — жодної протоптаної стежки
  S.battle=null;
  S.carts=[];
  vill=[];syncVill();
@@ -213,6 +222,7 @@ function newGame(){
 const cnt=t=>S.b.filter(b=>b.t===t&&!b.cd).length;
 const cntA=t=>S.b.filter(b=>b.t===t).length;
 const lv2=t=>S.b.some(b=>b.t===t&&b.l===2&&!b.cd); // хоч одна будівля цього типу розбудована до рівня 2
+const litTorch=()=>S.b.reduce((s,b)=>s+(b.t==='smol'&&!b.cd?(b.l===2?2:1):0),0); // «сила» вуличного освітлення (ліхтар рівня 2 рахується вдвічі) — для моралі й відлякування вовків
 // Реманент: множник до здобичі ВСІХ живих здобувачів — той самий шаблон, що вітряк дає ланам.
 // Діє лише поки горно нагодоване рудою (b.fed виставляє dayTick) і при ливарні є коваль.
 // Хто міняє це число — мусить рушити ОБИДВА боки: updateGJ/updateLJ (реальна здобич) і
@@ -242,6 +252,19 @@ function rebuildRG(){if(!RG||RG.length!==MW*MH)RG=new Uint8Array(MW*MH);else RG.
  S.b.forEach(b=>{if(b.t==='road'&&b.x>=0&&b.y>=0&&b.x<MW&&b.y<MH)RG[b.y*MW+b.x]=1;});}
 const roadG=(gx,gy)=>gx>=0&&gy>=0&&gx<MW&&gy<MH&&RG&&RG[gy*MW+gx]===1;
 const roadAt=(px,py)=>roadG((px/T)|0,(py/T)|0);
+// Протоптаність: скільки люду пройшло кожним тайлом. НЕ зберігається — стежки самі
+// відновлюються ходьбою за кілька секунд гри. Тайл стає стежкою, коли TRAF доростає до
+// WEARON, і заростає, коли ним перестають ходити (згасання за WEARTAU в loop()). Так стежки
+// лягають на живі маршрути (двір→комора, двір→родовище), а випадкове блукання лиш ледь торкає
+// траву й швидко зникає. Бруківка (RG, з S.b) — окремий, вищий і стійкий ярус поверх стежок.
+let TRAF=new Float32Array(MW*MH);
+const trafI=(px,py)=>((py/T)|0)*MW+((px/T)|0);
+const addTraf=(px,py,a)=>{const i=trafI(px,py);if(i>=0&&i<TRAF.length)TRAF[i]+=a;};
+const wornG=(gx,gy)=>gx>=0&&gy>=0&&gx<MW&&gy<MH&&TRAF[gy*MW+gx]>=WEARON;
+const wornAt=(px,py)=>TRAF[trafI(px,py)]>=WEARON;
+// ЄДИНИЙ множник швидкості ходьби: брукована дорога ×2, протоптана стежка ×1.45, гола трава ×1.
+// І люди, і робітники, і вози звіряються саме з ним, тож яруси доріг усюди діють однаково.
+const roadMul=(px,py)=>roadAt(px,py)?2:wornAt(px,py)?1.45:1;
 const cartLoad=()=>S.b.some(b=>b.t==='vozov'&&b.l===2&&!b.cd)?18:12; // Велика возовня — більші вози на весь пул
 const addRes=(k,a)=>{if(k==='salt')S.salt=Math.min(saltCap(),S.salt+a);else if(k==='hor')S.hor=Math.min(horCap(),S.hor+a);else if(k==='o')S.o+=a;else S[k]+=a;};
 const popMax=()=>2+S.b.filter(b=>b.t==='hata'&&!b.cd).reduce((s,b)=>s+(b.l===2?6:4),0);
@@ -358,18 +381,7 @@ function dayTick(){
  try{if(S.day%3===0)localStorage.setItem('khutir_save',btoa(unescape(encodeURIComponent(JSON.stringify({S,map,dec})))));}catch(e){}
  syncFamilies();
  const se=season(), mk=.8+.4*(S.mor/100);
- // будівництво та розбудова
- S.b.forEach(b=>{
-  if(b.cd){b.cd--;
-   if(!b.cd){toast(BD[b.t].ic+' '+BD[b.t].n+' — збудовано!');chron(BD[b.t].n+' збудовано.');
-    if(b.t==='pole')b.gcd=2+(Math.random()<.5?0:1); // проростання: 2-3 дні до першого врожаю
-    if(WORKT.includes(b.t)&&freeWorkers()>0){b.wk=1;b.wd=0;b.wf=Math.random()<.4;b.wn=nm(b.wf);toast('👤 '+b.wn+' береться до діла.');}}
-  }else if(b.ucd){b.ucd--;
-   if(!b.ucd){b.l=2;
-    if(b.t==='pal')b.hp=Math.min(8,(b.hp||4)+4);
-    if(b.t==='vorota')b.hp=Math.min(14,(b.hp||8)+6);
-    toast('⬆️ '+UP[b.t].n2+' — готово!');chron('Розбудовано: '+UP[b.t].n2+'.');}}
- });
+ // будівництво/розбудова тепер крутяться в loop() у РЕАЛЬНОМУ часі (BUILDMS), а не тут подобово
  // якщо селян поменшало — знімаємо зайвих робітників (спершу других, потім перших)
  let over=S.b.filter(b=>b.wk).length+S.b.filter(b=>b.wk2).length-S.pop;
  for(let i=S.b.length-1;i>=0&&over>0;i--)if(S.b[i].wk2){S.b[i].wk2=0;S.b[i].wn2=null;S.b[i].lj2=null;over--;}
@@ -499,6 +511,7 @@ function dayTick(){
   else if(S.salt>0){const k=Math.min(add,S.salt);S.salt-=k;S.f+=k;}
  }
  if(cnt('tserkva'))S.mor=Math.min(100,S.mor+(lv2('tserkva')?4:2));
+ if(litTorch()>=4)S.mor=Math.min(100,S.mor+1); // освітлені вулиці — село спокійніше спить
  // платня сердюкам
  if(S.serd){
   if(S.g>=S.serd)S.g-=S.serd;
@@ -589,8 +602,8 @@ function lifeEvent(se){
  if(S.pop+S.koz<6||Math.random()>.18)return;
  const roll=Math.random();
  if(se===3&&roll<.35){ // вовки взимку
-  if(defTot()>=3){S.mor=Math.min(100,S.mor+3);
-   toast('🐺 Вовки вили під хлівом — козаки відігнали зграю смолоскипами. Мораль +3.');}
+  if(defTot()>=3||litTorch()>=4){S.mor=Math.min(100,S.mor+3); // вогонь смолоскипів лякає звірину незгірш за козаків
+   toast('🐺 Вовки вили під хлівом — '+(defTot()>=3?'козаки':'вуличні смолоскипи')+' відігнали зграю. Мораль +3.');}
   else{S.f=Math.max(0,S.f-5);S.mor=Math.max(0,S.mor-4);
    chron('Вовки порізали птицю.');
    toast('🐺 Вовки вдерлись до хліва — порізали птицю! −5🌾. Тримай бодай 3 оборони.');}
@@ -946,7 +959,7 @@ const demoLbl=bb=>{const rs=costStr(refundOf(bb));return '💥 Знести'+(rs
 function demolish(bb){
  if(S.battle){toast('Не під час бою!');return;}
  const d=BD[bb.t], sz=(d&&d.sz)||1;
- if(!d||!d.road)for(let dy=0;dy<sz;dy++)for(let dx=0;dx<sz;dx++){
+ if(!d||(!d.road&&!d.torch))for(let dy=0;dy<sz;dy++)for(let dx=0;dx<sz;dx++){ // дорога й смолоскип не позначають тайл — нема чого скидати (інакше знесли б і сусіда на тій клітині)
   const mx=bb.x+dx,my=bb.y+dy;
   if(map[my]&&map[my][mx]===4)map[my][mx]=0;
  }
@@ -978,12 +991,15 @@ function renderPanel(){
   h+='<div class="row"><div style="font-size:22px">🤝</div><div class="nm"><b>Толока</b><span>Раз на сезон усе село гуртом добудовує все розпочате за день. Частування — 10🌾.'+(sites?' Будов зараз: '+sites+'.':' Нема що добудовувати.')+'</span></div>'+
    '<button class="btn alt" id="tolk" '+(S.tol&&sites&&S.f>=10&&S.pop+S.koz>=6?'':'disabled')+'>Скликати</button></div>';
   const noKryn=k2=>k2!=='kryn'&&!S.b.some(x=>x.t==='kryn');
+  const hasSkl=S.b.some(x=>x.t==='skl'&&!x.cd);
   for(const k in BD){const b=BD[k],lock=b.uniq&&cntA(k);
    const reqOk=!b.req||(b.reqLvl?S.b.some(x=>x.t===b.req&&x.l>=b.reqLvl&&!x.cd):cnt(b.req));
-   const noreq=(b.req&&!reqOk)||noKryn(k);
+   // брукована дорога відкривається лише з розвитком села — коли є Комора (доти люди
+   // протоптують стежки самі); решта вимог — Криниця першою й будівлі-передумови (req)
+   let lockMsg=noKryn(k)?'Криниця':(b.req&&!reqOk)?BD[b.req].n+(b.reqLvl===2?' (рівень 2)':''):(k==='road'&&!hasSkl)?'Комора':null;
    h+='<div class="row"><div style="font-size:22px">'+b.ic+'</div><div class="nm"><b>'+b.n+'</b><span>'+b.d+'</span></div>'+
       (lock?'<span class="done">Є ✓</span>':
-       noreq?'<span style="color:#cbb98f;font-size:11px">Потрібно: '+(noKryn(k)?'Криниця':BD[b.req].n+(b.reqLvl===2?' (рівень 2)':''))+'</span>':
+       lockMsg?'<span style="color:#cbb98f;font-size:11px">Потрібно: '+lockMsg+'</span>':
        '<button class="btn" data-b="'+k+'" '+(canPay(b.cost)?'':'disabled')+'>'+costStr(b.cost)+'</button>')+'</div>';
   }
   $('blist').innerHTML=h;
@@ -991,9 +1007,8 @@ function renderPanel(){
   if(tk)tk.onclick=()=>{
    S.f-=10;S.tol=0;let done=0;
    S.b.forEach(b=>{
-    if(b.cd){b.cd=0;done++;
-     if(WORKT.includes(b.t)&&freeWorkers()>0){b.wk=1;b.wd=0;b.wf=Math.random()<.4;b.wn=nm(b.wf);}}
-    if(b.ucd){b.ucd=0;b.l=2;done++;}
+    if(b.cd){finishBuild(b,true);done++;}
+    else if(b.ucd){finishUpg(b,true);done++;}
    });
    S.mor=Math.min(100,S.mor+5);
    chron('Толока: гуртом добудували '+done+' будов.');
@@ -1190,7 +1205,7 @@ let panSt=null, pinchSt=null, dragB=null;
 // Дорога й частокіл — це «малювання», тож одним пальцем їх ВЕДУТЬ, а не панорамують.
 // Плата за це: поки вони обрані, камера рухається лише двома пальцями (щипок) — інакше
 // не відрізнити «веду стіну» від «тягну мапу». Решта будівель поводиться як раніше.
-const CHAIN=t=>!!(t&&BD[t]&&(BD[t].road||t==='pal'));
+const CHAIN=t=>!!(t&&BD[t]&&(BD[t].road||t==='pal'||t==='smol'));
 cv.addEventListener('pointerdown',e=>{
  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(ptrs.size===1){
@@ -1266,7 +1281,13 @@ function canPlace(t,x,y){
  const b=BD[t];if(!b)return{ok:0,err:''};
  if(x<0||y<0||x>=MW||y>=MH)return{ok:0,err:'За межами мапи.'};
  const sz=b.sz||1;
- if(b.road){
+ if(b.torch){
+  // смолоскип — НЕ займає тайл (не блокує забудову): можна на траві, стежці, шляху, навіть
+  // поряд/поверх дороги; не на воді й не на вже забудованому тайлі, і не два в одну клітину
+  if(map[y][x]===3)return{ok:0,err:'Смолоскип на воді не поставиш.'};
+  if(map[y][x]===4)return{ok:0,err:'Тут вже будівля.'};
+  if(S.b.some(q=>q.t==='smol'&&q.x===x&&q.y===y))return{ok:0,err:'Тут вже смолоскип.'};
+ }else if(b.road){
   if(!FLAT(map[y][x])&&map[y][x]!==1)return{ok:0,err:'Дорогу клади на траву чи стежку.'};
   if(roadG(x,y))return{ok:0,err:'Тут вже дорога.'};
  }else if(t==='vorota'){
@@ -1302,34 +1323,41 @@ function tap(sx,sy){
    if(!S._rdtip){S._rdtip=1;toast('🧱 Дорога прокладена — веди шлях далі пальцем.');}
    $('hint').style.display='block';$('hint').textContent='Веди шлях далі (меню — стоп)';
    return;} // buildSel лишається 'road' — шлях тягнеться далі, як і стіна
-  const days=Object.values(b.cost).reduce((s,v)=>s+v,0)>=50?2:1;
-  const nb={t:buildSel,x,y,l:1,cd:days,wk:0};
+  if(buildSel==='smol'){ // смолоскип — легкий стовп: ставиться миттєво й тягнеться ланцюгом уздовж вулиці
+   if(map[y][x]===2||map[y][x]===6){map[y][x]=0;dec[y][x]=0;} // дерево під ним зникає, але тайл лишається травою — на ньому ще можна звести будівлю
+   S.b.push({t:'smol',x,y,l:1,cd:0});TCKEY=-1;
+   if(!S._smtip){S._smtip=1;toast('🔥 Смолоскип запалено — вночі освітлює вулицю. Веди далі пальцем.');}
+   $('hint').style.display='block';$('hint').textContent='Став смолоскипи далі вздовж вулиці (меню — стоп)';
+   qCheck();return;} // buildSel лишається 'smol'
+  const nb={t:buildSel,x,y,l:1,cd:BUILDMS,wk:0};
   if(buildSel==='pal'){nb.hp=4;nb.dir=BDIR;}
   if(buildSel==='vorota'){nb.hp=8;nb.dir=BDIR;}
   S.b.push(nb);
   for(let dy=0;dy<sz;dy++)for(let dx=0;dx<sz;dx++){map[y+dy][x+dx]=4;dec[y+dy][x+dx]=0;}
-  TCKEY=-1;toast('🔨 '+b.n+': будівництво почалось ('+days+' дн.)');
+  TCKEY=-1;toast('🔨 '+b.n+': будівництво почалось (~30с)');
   if(buildSel==='pal'){$('hint').textContent='Тягни стіну далі тапами (↻ — повернути, меню — стоп)';qCheck();return;}
   buildSel=null;$('hint').style.display='none';$('rot').style.display='none';qCheck();return;
  }
- const bb=S.b.find(q=>{const s=BD[q.t]&&BD[q.t].sz||1;return x>=q.x&&x<q.x+s&&y>=q.y&&y<q.y+s;});
+ const hit=q=>{const s=BD[q.t]&&BD[q.t].sz||1;return x>=q.x&&x<q.x+s&&y>=q.y&&y<q.y+s;};
+ // смолоскип не займає тайл, тож на одній клітині може бути й будівля — справжню будівлю чіпаємо першою
+ const bb=S.b.find(q=>q.t!=='smol'&&hit(q))||S.b.find(hit);
  if(!bb)return;
  if(S.battle)return; // під час битви не до балачок
- if(bb.cd){modal('🔨 Будівництво',BD[bb.t].ic+' <b>'+BD[bb.t].n+'</b> зводиться. Лишилось днів: <b>'+bb.cd+'</b>.',[['Гаразд',hideModal]]);return;}
- if(bb.ucd){modal('🔨 Розбудова',BD[bb.t].ic+' <b>'+UP[bb.t].n2+'</b> — майстри працюють. Лишилось днів: <b>'+bb.ucd+'</b>.',[['Гаразд',hideModal]]);return;}
+ if(bb.cd){modal('🔨 Будівництво',BD[bb.t].ic+' <b>'+BD[bb.t].n+'</b> зводиться. Лишилось: <b>'+Math.ceil(bb.cd/1000)+'с</b>.',[['Гаразд',hideModal]]);return;}
+ if(bb.ucd){modal('🔨 Розбудова',BD[bb.t].ic+' <b>'+UP[bb.t].n2+'</b> — майстри працюють. Лишилось: <b>'+Math.ceil(bb.ucd/1000)+'с</b>.',[['Гаразд',hideModal]]);return;}
  if(bb.t==='kryn'){modal('🪣 Криниця з журавлем','Серце хутора. Тут сходяться стежки, новини й дівочі пісні.',[['Гаразд',hideModal]]);return;}
  if(bb.t==='pal'){
   const maxHp=bb.l===2?8:4;
   modal('🛡 '+(bb.l===2?'Дубовий частокіл':'Частокіл'),'Міцність: <b>'+bb.hp+' / '+maxHp+'</b>.'+(bb.hp<maxHp?' Палі порубані — залатай, поки орда не вернулась.':' Стоїть міцно.')+(bb.l===1?'<br><br>⬆️ <b>Розбудова: '+UP.pal.n2+'</b> (1 день)<br>'+UP.pal.d2:''),[
    bb.hp<maxHp?['🔧 Полагодити '+(maxHp-bb.hp)+'🪵',()=>{const need=maxHp-bb.hp;if(S.w>=need){S.w-=need;bb.hp=maxHp;toast('🔧 Частокіл залатано.');}else toast('Бракує дерева.');hideModal();}]:null,
-   bb.l===1?['⬆️ '+costStr(UP.pal.cost),()=>{if(!canPay(UP.pal.cost)){toast('Бракує ресурсів: '+costStr(UP.pal.cost));return;}pay(UP.pal.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
+   bb.l===1?['⬆️ '+costStr(UP.pal.cost),()=>{if(!canPay(UP.pal.cost)){toast('Бракує ресурсів: '+costStr(UP.pal.cost));return;}pay(UP.pal.cost);bb.ucd=BUILDMS;toast('🔨 Розбудова почалась — за 30с буде готово.');hideModal();}]:null,
    [demoLbl(bb),()=>demolish(bb)],
    ['Гаразд',hideModal]]);return;}
  if(bb.t==='vorota'){
   const maxHp=bb.l===2?14:8;
   modal('🚪 '+(bb.l===2?'Кована брама':'Ворота'),'Міцність: <b>'+bb.hp+' / '+maxHp+'</b>.'+(bb.hp<maxHp/2?' Стулки розбиті — латай, поки орда не вернулась.':' Стоять міцно.')+(bb.l===1?'<br><br>⬆️ <b>Розбудова: '+UP.vorota.n2+'</b> (1 день)<br>'+UP.vorota.d2:''),[
    bb.hp<maxHp?['🔧 Полагодити '+(maxHp-bb.hp)+'🪵',()=>{const need=maxHp-bb.hp;if(S.w>=need){S.w-=need;bb.hp=maxHp;toast('🔧 Ворота залатано.');}else toast('Бракує дерева.');hideModal();}]:null,
-   bb.l===1?['⬆️ '+costStr(UP.vorota.cost),()=>{if(!canPay(UP.vorota.cost)){toast('Бракує ресурсів: '+costStr(UP.vorota.cost));return;}pay(UP.vorota.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
+   bb.l===1?['⬆️ '+costStr(UP.vorota.cost),()=>{if(!canPay(UP.vorota.cost)){toast('Бракує ресурсів: '+costStr(UP.vorota.cost));return;}pay(UP.vorota.cost);bb.ucd=BUILDMS;toast('🔨 Розбудова почалась — за 30с буде готово.');hideModal();}]:null,
    [demoLbl(bb),()=>demolish(bb)],
    ['Гаразд',hideModal]]);return;}
  const d=BD[bb.t], u=UP[bb.t];
@@ -1346,7 +1374,7 @@ function tap(sx,sy){
    (bb.l===1?'<br><br>⬆️ <b>Розбудова: '+u.n2+'</b> (1 день)<br>'+u.d2:''),[
    bb.l===1?['⬆️ '+costStr(u.cost),()=>{
      if(!canPay(u.cost)){toast('Бракує ресурсів: '+costStr(u.cost));return;}
-     pay(u.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
+     pay(u.cost);bb.ucd=BUILDMS;toast('🔨 Розбудова почалась — за 30с буде готово.');hideModal();}]:null,
    bb.wk?['Зняти '+(bb.wn||''),()=>{bb.wk=0;bb.wd=0;bb.wn=null;bb.lj=null;bb.wk2=0;bb.wn2=null;bb.lj2=null;hideModal();}]:
         ['👤 Поставити',()=>{if(freeWorkers()>0){bb.wk=1;bb.wd=0;bb.wf=Math.random()<.4;bb.wn=nm(bb.wf);toast('🪓 '+bb.wn+' береться за сокиру!');hideModal();}else toast('Нема вільних рук!');}],
    bb.l===2&&bb.wk?(bb.wk2?['Зняти '+(bb.wn2||''),()=>{bb.wk2=0;bb.wn2=null;bb.lj2=null;hideModal();}]:
@@ -1362,7 +1390,7 @@ function tap(sx,sy){
    (bb.l===1?'<br><br>⬆️ <b>Розбудова: '+u.n2+'</b> (1 день)<br>'+u.d2:''),[
    bb.l===1?['⬆️ '+costStr(u.cost),()=>{
      if(!canPay(u.cost)){toast('Бракує ресурсів: '+costStr(u.cost));return;}
-     pay(u.cost);bb.ucd=1;toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}]:null,
+     pay(u.cost);bb.ucd=BUILDMS;toast('🔨 Розбудова почалась — за 30с буде готово.');hideModal();}]:null,
    bb.l===2?(bb.wk2?['Зняти '+(bb.wn2||'')+' з воза',()=>{bb.wk2=0;bb.wn2=null;syncCarts();hideModal();}]:
      ['👤 Найняти другого візника',()=>{if(freeWorkers()>0){bb.wk2=1;bb.wf2=Math.random()<.4;bb.wn2=nm(bb.wf2);syncCarts();toast('🛒 '+bb.wn2+' сідає на другий віз!');hideModal();}else toast('Нема вільних рук!');}]):null,
    [demoLbl(bb),()=>demolish(bb)],
@@ -1392,8 +1420,8 @@ function tap(sx,sy){
   modal(d.ic+' '+d.n,d.d+wkTxt+'<br><br>⬆️ <b>Розбудова: '+u.n2+'</b> (1 день)<br>'+u.d2,[
    ['⬆️ '+costStr(u.cost),()=>{
      if(!canPay(u.cost)){toast('Бракує ресурсів: '+costStr(u.cost));return;}
-     pay(u.cost);bb.ucd=1;
-     toast('🔨 Розбудова почалась — за день буде готово.');hideModal();}],
+     pay(u.cost);bb.ucd=BUILDMS;
+     toast('🔨 Розбудова почалась — за 30с буде готово.');hideModal();}],
    wkBtn,
    [demoLbl(bb),()=>demolish(bb)],
    ['Гаразд',hideModal]]);
@@ -1423,13 +1451,23 @@ function renderTerrain(se,win){
   tcx.fillStyle=GR[se][(x*7+y*13)%2];tcx.fillRect(px,py,T,T);
   if(m!==3&&!win){
    const r=R1(x,y);
+   // плями текстури
    tcx.fillStyle='rgba(0,0,0,.05)';
    tcx.fillRect(px+(r%29)+3,py+((r*7)%27)+4,3,2);tcx.fillRect(px+((r*3)%30)+2,py+((r*11)%29)+3,2,2);
-   tcx.fillStyle='rgba(255,255,255,.05)';tcx.fillRect(px+((r*5)%28)+4,py+((r*13)%26)+5,2,2);
-   if(se!==3&&r%5===0){ // пучок трави
-    const gx=px+6+(r%24),gy=py+8+((r*3)%22);
-    tcx.fillStyle=se===2?'#8a7c3a':'#4e8a38';
-    tcx.fillRect(gx,gy,1,4);tcx.fillRect(gx+2,gy-1,1,5);tcx.fillRect(gx+4,gy+1,1,3);}
+   tcx.fillStyle='rgba(255,255,255,.045)';tcx.fillRect(px+((r*5)%28)+4,py+((r*13)%26)+5,2,2);
+   // м'який тональний клапоть — трав'яний килим перестає бути пласким шаховим полем
+   if(r%3===0){tcx.fillStyle=se===2?'rgba(150,120,40,.13)':'rgba(40,92,30,.12)';
+    tcx.beginPath();tcx.ellipse(px+6+(r%24),py+6+((r*3)%24),8,5.5,0,0,7);tcx.fill();}
+   if(se!==3){ // пучки трави: 1-3 на тайл, двома відтінками
+    const tuft=se===2?'#8a7c3a':'#4e8a38', tuft2=se===2?'#a4903e':'#5fa048', n=1+(r%3);
+    for(let i=0;i<n;i++){const gx=px+4+((r*(i+2))%28),gy=py+7+((r*(i*5+3))%22);
+     tcx.fillStyle=i%2?tuft2:tuft;
+     tcx.fillRect(gx,gy,1,4);tcx.fillRect(gx+2,gy-1,1,5);tcx.fillRect(gx+4,gy+1,1,3);}
+    // дрібні польові квіти навесні/влітку
+    if((se===0||se===1)&&r%6===0){const fx=px+8+(r%20),fy=py+10+((r*3)%18);
+     tcx.fillStyle=['#e8d24a','#e88ab0','#dcdcf0','#e86a6a'][r%4];
+     tcx.fillRect(fx,fy,2,2);tcx.fillRect(fx+3,fy+2,2,2);tcx.fillRect(fx-2,fy+3,2,2);}
+   }
   }
   if(m===1){ // стежка: втоптана земля з камінчиками
    tcx.fillStyle=win?'#c9c2b4':'#b08a5a';tcx.fillRect(px,py,T,T);
@@ -1512,6 +1550,16 @@ function draw(t){
     cx.fillStyle='#b3aea3';cx.beginPath();cx.ellipse(px+T/2-2,py+T-11,3,2,0,0,7);cx.fill();}
   }
  }
+ // протоптані стежки — м'який земляний слід там, де багато ходять (під бруківкою й будівлями).
+ // Лише по голій траві; насиченість росте з протоптаністю, тож свіжий слід ледь помітний.
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+  if(map[y][x]!==0||roadG(x,y)||!wornG(x,y))continue;
+  const px=x*T,py=y*T,a=Math.min(.6,.3+(TRAF[y*MW+x]-WEARON)*.12);
+  cx.fillStyle=win?'rgba(150,140,120,'+a+')':'rgba(122,102,72,'+a+')';
+  // тайл-у-тайл рівними краями (лише кути заокруглені) — сусідні протоптані тайли зростаються
+  // в суцільну стежку без темних швів (кола б перекривались і темнішали), поодинокий — м'яка латка
+  cx.beginPath();cx.roundRect(px,py,T,T,9);cx.fill();
+ }
  // дороги — підлога під усім; краї підтягуються до сусідніх шляхів, тож бруківка зростається в суцільний тракт
  S.b.forEach(b=>{if(b.t!=='road')return;
   if(b.x<x0-1||b.x>x1+1||b.y<y0-1||b.y>y1+1)return;
@@ -1533,9 +1581,12 @@ function draw(t){
  // від свого двору аж до комори, тож відсікати його по клітині будівлі не можна — щез би
  // просто посеред поля, щойно двір виїде за край екрана.
  const seen=o=>o&&o.x>=cam.x-T&&o.x<=cam.x+innerWidth/Z+T&&o.y>=cam.y-T&&o.y<=cam.y+innerHeight/Z+T;
- S.b.forEach(b=>{if(b.t==='road')return;
+ S.b.forEach(b=>{if(b.t==='road'||b.t==='smol')return; // смолоскипи — окремим проходом ПОВЕРХ усіх будівель (нижче)
   const vis=b.x>=x0-1&&b.x<=x1+1&&b.y>=y0-1&&b.y<=y1+2;
-  if(vis)drawB(b,b.x*T,b.y*T,t,win,se);
+  // легкий детермінований зсув, щоб село стояло менш «квадратно» (не для стін/воріт/полів, що вирівнюються)
+  const noJit=b.t==='pal'||b.t==='vorota'||(BD[b.t]&&BD[b.t].sz>1);
+  const jx=noJit?0:(hsh(b.x*3+1,b.y*7)-.5)*5, jy=noJit?0:(hsh(b.x*5,b.y*3+2)-.5)*4;
+  if(vis)drawB(b,b.x*T+jx,b.y*T+jy,t,win,se);
   if(b.t==='drov'){
    if(vis){cx.strokeStyle='rgba(160,200,120,.28)';cx.setLineDash([5,5]);
     cx.strokeRect((b.x-LJR)*T,(b.y-LJR)*T,(LJR*2+1)*T,(LJR*2+1)*T);cx.setLineDash([]);}
@@ -1551,6 +1602,15 @@ function draw(t){
     cx.beginPath();cx.ellipse(bx2+((i%2)*7),by2-(i>>1)*6,4,4.5,.2,0,7);cx.fill();
     cx.strokeStyle='#96825c';cx.beginPath();cx.moveTo(bx2+((i%2)*7)-2,by2-(i>>1)*6-4);cx.lineTo(bx2+((i%2)*7)+2,by2-(i>>1)*6-4);cx.stroke();}
   }
+ });
+ // смолоскипи — ПОВЕРХ усіх будівель, щоб вогник ніколи не ховався за стріхою. Коли смолоскип
+ // ділить клітину з будівлею — зсуваємо стовп до краю (b.ox), щоб він стояв ЗБОКУ, а не крізь дах;
+ // b.ox запам'ятовуємо, бо нічне світло має світити з того самого місця.
+ S.b.forEach(b=>{if(b.t!=='smol')return;
+  if(b.x<x0-1||b.x>x1+1||b.y<y0-1||b.y>y1+2)return;
+  const shared=S.b.some(o=>o!==b&&o.t!=='smol'&&o.t!=='road'&&o.x===b.x&&o.y===b.y);
+  b.ox=shared?-11:0;
+  drawB(b,b.x*T+b.ox,b.y*T,t,win,se);
  });
  // ---- битва ----
  if(S.battle){
@@ -1647,10 +1707,16 @@ function draw(t){
     }else{addRes(BT2RES[v.job.b.t]||'f',v.job.amt);v.job=null;v.wt=600;}
    }else{const p=freeSpot();v.tx=p.x*T+T/2;v.ty=p.y*T+T/2;v.wt=800+Math.random()*3000;}
   }
-  else{const d=Math.hypot(v.tx-v.x,v.ty-v.y),rd=roadAt(v.x,v.y)?2:1,s=v.sp/60*(win?.7:1)*(NGT>.5?.6:1)*(v.job?1.15:1)*rd;v.x+=(v.tx-v.x)/d*s;v.y+=(v.ty-v.y)/d*s;v.mv=1;}
+  else{const d=Math.hypot(v.tx-v.x,v.ty-v.y),rd=roadMul(v.x,v.y),s=v.sp/60*(win?.7:1)*(NGT>.5?.6:1)*(v.job?1.15:1)*rd;v.x+=(v.tx-v.x)/d*s;v.y+=(v.ty-v.y)/d*s;v.mv=1;addTraf(v.x,v.y,TRAFV);}
   if(v.wt>0)v.mv=0;
   }
+  v.torch=NGT>.4; // поночі перехожі беруть смолоскип і несуть його з собою
   peep(v,t);
+  if(v.torch){ // факел у руці — з того боку, куди йде
+   const hx=v.x+(v.tx>=v.x?5:-5),hy=v.y-5;
+   cx.strokeStyle='#5e4326';cx.lineWidth=2;cx.beginPath();cx.moveTo(hx,hy+5);cx.lineTo(hx,hy-3);cx.stroke();cx.lineWidth=1;
+   flame(hx,hy-3,t,v.sd,.75);
+  }
   if(v.job&&v.job.ph===1){ // мішок на плечі
    cx.fillStyle='#c9b280';cx.beginPath();cx.ellipse(v.x+4,v.y-10,3.5,4.5,.4,0,7);cx.fill();
    cx.strokeStyle='#a5906a';cx.beginPath();cx.moveTo(v.x+2,v.y-13);cx.lineTo(v.x+6,v.y-7);cx.stroke();}
@@ -1665,6 +1731,21 @@ function draw(t){
   const vw=innerWidth/Z,vh=innerHeight/Z;
   cx.fillStyle='rgba(16,22,52,'+(NGT*.45).toFixed(2)+')';
   cx.fillRect(cam.x,cam.y,vw,vh);
+  // СВІТЛО: смолоскипи-стовпи й факели в руках нічних перехожих пробивають темряву теплими плямами.
+  // Додаємо світло АДИТИВНО ('lighter') поверх притемненої сцени — центр яскраво-теплий, край згасає в 0.
+  cx.save();cx.globalCompositeOperation='lighter';
+  const glow=(lx,ly,r,strength)=>{
+   if(lx<cam.x-r||lx>cam.x+vw+r||ly<cam.y-r||ly>cam.y+vh+r)return; // поза екраном — пропускаємо
+   const fk=.82+Math.sin(t/110+lx*.7)*.12+Math.sin(t/43+ly)*.06, rr=r*fk; // світло мерехтить у такт вогню
+   const g=cx.createRadialGradient(lx,ly,0,lx,ly,rr), a=NGT*strength;
+   g.addColorStop(0,'rgba(255,196,104,'+(.5*a).toFixed(3)+')');
+   g.addColorStop(.45,'rgba(236,140,54,'+(.2*a).toFixed(3)+')');
+   g.addColorStop(1,'rgba(120,60,20,0)');
+   cx.fillStyle=g;cx.beginPath();cx.arc(lx,ly,rr,0,7);cx.fill();
+  };
+  S.b.forEach(b=>{if(b.t==='smol'&&!b.cd)glow(b.x*T+T/2+(b.ox||0),b.y*T+7,b.l===2?98:66,1);});
+  vill.forEach(v=>{if(v.torch)glow(v.x,v.y-4,40,.85);});
+  cx.restore();
   // місяць
   cx.fillStyle='rgba(240,238,220,'+(NGT*.9).toFixed(2)+')';
   cx.beginPath();cx.arc(cam.x+vw-40,cam.y+38,11,0,7);cx.fill();
@@ -1680,34 +1761,40 @@ function draw(t){
  minimap();
 }
 function tree(px,py,se,sd,t){
- const X=px+(T/2|0), sw=Math.round(Math.sin(t/900+sd)*1.4);
- cx.fillStyle='rgba(0,0,0,.15)';cx.fillRect(X-10,py+T-5,20,3);
- const oak=sd%3===0;
- const c1=se===2?(sd%2?'#b8862e':'#4a7a33'):se===3?'#3a5a33':'#3f7a35';
- const c2=se===2?(sd%2?'#96662a':'#3a6128'):se===3?'#2e4829':'#2f5f28';
- const c3=se===2?(sd%2?'#d6a545':'#5f924a'):se===3?'#4a6a44':'#559448';
- const O='#20301c';
- cx.fillStyle='#2b2016';cx.fillRect(X-3,py+T-14,6,12);
- cx.fillStyle='#7a5230';cx.fillRect(X-2,py+T-13,4,10);
- cx.fillStyle='#5e3f24';cx.fillRect(X-2,py+T-13,1,10);
- if(oak){ // крислате: широка крона майже на тайл
-  cx.fillStyle=O;cx.fillRect(X-12+sw,py-2,25,13);cx.fillRect(X-14+sw,py+4,29,13);
-  cx.fillStyle=c1;cx.fillRect(X-11+sw,py-1,23,11);cx.fillRect(X-13+sw,py+5,27,11);
-  cx.fillStyle=c2;cx.fillRect(X-13+sw,py+11,27,5);cx.fillRect(X-11+sw,py-1,5,11);
-  cx.fillStyle=c3;cx.fillRect(X-6+sw,py,8,4);cx.fillRect(X+4+sw,py+5,7,4);
- }else{ // сосна: 3 великі яруси
-  cx.fillStyle=O;
-  cx.fillRect(X-4+sw,py-4,9,8);cx.fillRect(X-8+sw,py+3,17,9);cx.fillRect(X-12,py+11,25,11);
-  cx.fillStyle=c1;
-  cx.fillRect(X-3+sw,py-3,7,7);cx.fillRect(X-7+sw,py+4,15,8);cx.fillRect(X-11,py+12,23,9);
-  cx.fillStyle=c2;
-  cx.fillRect(X-3+sw,py+2,7,2);cx.fillRect(X-7+sw,py+10,15,2);cx.fillRect(X-11,py+19,23,2);
-  cx.fillStyle=c3;
-  cx.fillRect(X-2+sw,py-3,3,3);cx.fillRect(X-6+sw,py+4,4,3);cx.fillRect(X-10,py+12,5,3);
+ const X=px+T/2, sw=Math.sin(t/900+sd)*1.6, isOak=sd%3===0;
+ const c1=se===2?(sd%2?'#c48c30':'#4f8036'):se===3?'#3c5c35':'#43803a'; // основна крона
+ const c2=se===2?(sd%2?'#9c6a26':'#3a6128'):se===3?'#2c4728':'#2e5e2a'; // тінь крони
+ const hl=se===2?(sd%2?'#e6bc5e':'#72ae52'):se===3?'#5c7c56':'#69ac50'; // відблиск згори
+ const O=se===3?'#26382a':'#1b2917'; // темний контур
+ const blob=(bx,by,r)=>{cx.beginPath();cx.arc(bx,by,r,0,7);cx.fill();};
+ // м'яка тінь на землі
+ cx.fillStyle='rgba(0,0,0,.15)';cx.beginPath();cx.ellipse(X+2,py+T-4,11,3.6,0,0,7);cx.fill();
+ // звужений стовбур із відблиском
+ cx.fillStyle='#4e3720';cx.beginPath();cx.moveTo(X-3,py+T-3);cx.lineTo(X-2,py+T-14);cx.lineTo(X+2,py+T-14);cx.lineTo(X+3,py+T-3);cx.closePath();cx.fill();
+ cx.fillStyle='#6e4c2c';cx.fillRect(X-1,py+T-14,2,11);
+ if(isOak){ // крислате листяне: висока округла грудкувата крона з кількох кіл
+  const cy=py+9;
+  cx.fillStyle=O;   blob(X+sw,cy,11.5);blob(X-7+sw,cy+3,8);blob(X+7+sw,cy+2,7.5);blob(X-3+sw,cy-7,7.5);blob(X+4+sw,cy-6,6.5);
+  cx.fillStyle=c2;  blob(X+sw,cy+1,10);blob(X-6+sw,cy+4,6.5);blob(X+7+sw,cy+3,6);
+  cx.fillStyle=c1;  blob(X-1+sw,cy-1,9);blob(X-5+sw,cy-4,5.5);blob(X+5+sw,cy-3,5);
+  cx.fillStyle=hl;  blob(X-4+sw,cy-4,3.6);blob(X+2+sw,cy-5,2.8);blob(X-1+sw,cy-1,2.4);
+  if(se===3){cx.fillStyle='#eef3f7';blob(X-4+sw,cy-6,3.2);blob(X+4+sw,cy-5,2.6);blob(X-1+sw,cy-9,2.8);}
+ }else{ // сосна: три округлі яруси пірамідкою + гострий вершок
+  const tier=(ty,hw,col)=>{cx.fillStyle=col;cx.beginPath();
+   cx.moveTo(X+sw*(ty-py)/22,ty-9);
+   cx.quadraticCurveTo(X+hw+sw,ty+3,X+hw-3+sw,ty+5);
+   cx.quadraticCurveTo(X+sw,ty+2,X-hw+3+sw,ty+5);
+   cx.quadraticCurveTo(X-hw+sw,ty+3,X+sw*(ty-py)/22,ty-9);cx.fill();};
+  tier(py+21,13,O);tier(py+21,12,c1);
+  tier(py+13,10.5,O);tier(py+13,9.5,c1);
+  tier(py+6,8,O);tier(py+6,7,c1);
+  // тінь низом кожного ярусу й відблиск згори
+  cx.fillStyle=c2;cx.beginPath();cx.ellipse(X+sw,py+24,11,2.4,0,0,7);cx.ellipse(X+sw,py+17,9,2,0,0,7);cx.fill();
+  cx.fillStyle=hl;blob(X-3+sw,py+2,2.4);blob(X-4+sw,py+9,2.2);
+  if(se===3){cx.fillStyle='#eef3f7';
+   cx.beginPath();cx.moveTo(X+sw,py-3);cx.lineTo(X+4+sw,py+3);cx.lineTo(X-4+sw,py+3);cx.fill();
+   cx.beginPath();cx.ellipse(X+sw,py+9,7,2,0,0,7);cx.ellipse(X+sw,py+17,9,2.2,0,0,7);cx.fill();}
  }
- if(se===3){cx.fillStyle='#eef3f7';
-  if(oak){cx.fillRect(X-11+sw,py-1,23,3);cx.fillRect(X-13+sw,py+5,27,2);}
-  else{cx.fillRect(X-3+sw,py-3,7,2);cx.fillRect(X-7+sw,py+4,15,2);cx.fillRect(X-11,py+12,23,2);}}
 }
 function sunfl(px,py,sd,t){
  const fx=px+8+(sd%3)*8,fy=py+T-4,sw=Math.sin(t/700+sd)*1.5;
@@ -1742,6 +1829,18 @@ function scaffold(px,py,t){
  cx.fillStyle='#6b4a2a';cx.fillRect(0,-1,7,2);cx.fillStyle='#8a8f96';cx.fillRect(6,-3,4,5);cx.restore();
  // тирса
  cx.fillStyle='rgba(230,210,160,'+(0.6*hm).toFixed(2)+')';cx.fillRect(px+T/2+8,py+12+hm*4,2,2);
+}
+// Живе полум'я смолоскипа: (x,y) — основа язика вогню (де він сидить на держаку/стовпі).
+// Мерехтить від двох несинхронних синусів, тож не пульсує механічно. Кличеться і будівлею
+// (смолоскип-стовп), і нічним перехожим (факел у руці) — див. РЕНДЕР.
+function flame(x,y,t,sd,sc){
+ sc=sc||1;
+ const f=(Math.sin(t/90+sd)*.5+Math.sin(t/37+sd*2)*.35+1.85), h=(6+f*1.6)*sc, w=3*sc;
+ cx.fillStyle='#e8641e';
+ cx.beginPath();cx.moveTo(x,y-h);cx.quadraticCurveTo(x+w,y-h*.4,x+w*.7,y);cx.quadraticCurveTo(x,y+1.5,x-w*.7,y);cx.quadraticCurveTo(x-w,y-h*.4,x,y-h);cx.fill();
+ const h2=h*.58,w2=w*.55;
+ cx.fillStyle='#ffd24a';
+ cx.beginPath();cx.moveTo(x,y-h2);cx.quadraticCurveTo(x+w2,y-h2*.4,x+w2*.7,y);cx.quadraticCurveTo(x,y+1,x-w2*.7,y);cx.quadraticCurveTo(x-w2,y-h2*.4,x,y-h2);cx.fill();
 }
 function star2(px,py){ // відзнака рівня 2
  cx.fillStyle='#e8b62a';
@@ -1780,47 +1879,83 @@ function workerAt(b,t){
 }
 const AR=(x,y,w,h,c)=>{cx.fillStyle=c;cx.fillRect(x,y,w,h);};
 const ORR=(x,y,w,h,c)=>{AR(x-1,y-1,w+2,h+2,'#2b2016');AR(x,y,w,h,c);};
+// Об'ємна двосхила стріха: трапеція з навісом, гребенем, солом'яними пасмами, тінню
+// правого схилу й бликом лівого. Той самий підпис (x,y,w,steps,win), тож усі виклики
+// автоматично отримують 2.5D-дах. `steps` тепер задає висоту й густину пасм.
 function thatch2(x,y,w,steps,win){
- const col=win?'#e9edf2':'#cfa64b', dk=win?'#cfd8e2':'#b78d3a';
- for(let i=0;i<steps;i++){const ww=w-i*8,xx=x+i*4;
-  AR(xx-1,y-i*4-1,ww+2,6,'#2b2016');AR(xx,y-i*4,ww,4,col);}
- for(let i=0;i<steps-1;i++){const ww=w-i*8,xx=x+i*4;AR(xx,y-i*4+2,ww,2,dk);}}
-function vinci2(x,y,w,rows){ORR(x,y,w,rows*6-1,'#7a5c38');for(let i=0;i<rows;i++)if(i%2)AR(x,y+i*6,w,5,'#8a6a42');}
-function wWall(x,y,w,h){ORR(x,y,w,h,'#f5eedb');AR(x,y,3,h,'#e3d8bc');AR(x,y+h-3,w,3,'#3d6a9c');}
+ const col=win?'#e7ecf1':'#cf9e46', dk=win?'#c7d1dc':'#a87d31', ridgeC=win?'#b9c2cc':'#7e5f28';
+ const yE=y+2, H=steps*4+4, yR=yE-H, xL=x-3, xR=x+w+3, ins=Math.min(w*0.3,13), rL=x+ins, rR=x+w-ins, mid=x+w/2;
+ cx.fillStyle=col;cx.beginPath();cx.moveTo(xL,yE);cx.lineTo(rL,yR);cx.lineTo(rR,yR);cx.lineTo(xR,yE);cx.closePath();cx.fill();
+ cx.fillStyle=dk;cx.beginPath();cx.moveTo(mid,yR);cx.lineTo(rR,yR);cx.lineTo(xR,yE);cx.lineTo(mid,yE);cx.closePath();cx.fill();
+ cx.strokeStyle=win?'rgba(150,165,180,.5)':'rgba(120,88,38,.5)';cx.lineWidth=1;
+ for(let i=1;i<=steps;i++){const yy=yR+(yE-yR)*i/(steps+1),k=(rL-xL)*i/(steps+1);
+  cx.beginPath();cx.moveTo(xL+k,yy);cx.lineTo(xR-k,yy);cx.stroke();}
+ cx.fillStyle=win?'#eef3f7':'rgba(255,225,150,.26)';
+ cx.beginPath();cx.moveTo(xL,yE);cx.lineTo(rL,yR);cx.lineTo(rL+4,yR);cx.lineTo(xL+7,yE);cx.closePath();cx.fill();
+ cx.fillStyle=ridgeC;cx.fillRect(rL,yR-1,rR-rL,3);}
+// Зруб (колоди): пасма колод + світлий верхній край і тінь правої грані для об'єму
+function vinci2(x,y,w,rows){const h=rows*6-1;
+ ORR(x,y,w,h,'#7a5c38');for(let i=0;i<rows;i++)if(i%2)AR(x,y+i*6,w,5,'#8a6a42');
+ AR(x,y,w,1,'#9a774a');AR(x+w-3,y,3,h,'rgba(0,0,0,.13)');}
+// Тинькована (біла) стіна: світлий лівий край + тінь правої грані (об'єм) + кольоровий цоколь
+function wWall(x,y,w,h){ORR(x,y,w,h,'#f5eedb');AR(x,y,3,h,'#fdf8ea');AR(x+w-4,y,4,h,'rgba(120,100,70,.13)');AR(x,y+h-3,w,3,'#3d6a9c');}
 function pWin(x,y){ORR(x,y,8,8,'#7a5a34');AR(x+1,y+1,6,6,'#ffd98a');AR(x+3,y+1,1,6,'#7a5a34');AR(x+1,y+3,6,1,'#7a5a34');}
 function pDoor(x,y,h){ORR(x,y,8,h,'#4a3a28');AR(x+1,y+1,2,h-2,'#5a4630');}
 function drawB(b,px,py,t,win,se){
  if(b.cd){scaffold(px,py,t);return;}
  const R=(x,y,w,h,c)=>{cx.fillStyle=c;cx.fillRect(px+x,py+y,w,h);};
+ // м'яка еліптична тінь на землі (замість пласкої смужки) — заземлює будівлю, як у хати
+ const softsh=(x,w)=>{cx.fillStyle='rgba(0,0,0,.16)';cx.beginPath();cx.ellipse(x+w/2,py+T-1,w/2+3,5,0,0,7);cx.fill();};
  const l2=b.l===2;
  switch(b.t){
+ case 'smol':{ // смолоскип-стовп: дерев'яний стояк із залізним кошиком і живим вогнем
+  const cxp=px+T/2;
+  AR(px+T/2-6,py+T-4,12,4,'rgba(0,0,0,.22)'); // тінь
+  R(T/2-2,9,4,T-11,'#5e4326');R(T/2-2,9,1.5,T-11,'#3f2c18'); // стовп + тінь на ньому
+  cx.fillStyle='#3a3a40';cx.fillRect(cxp-5,py+7,10,3); // залізний обід кошика
+  cx.strokeStyle='#3a3a40';cx.lineWidth=1.5; // дужки кошика
+  cx.beginPath();cx.moveTo(cxp-4,py+9);cx.lineTo(cxp-3,py+3);cx.moveTo(cxp+4,py+9);cx.lineTo(cxp+3,py+3);cx.stroke();cx.lineWidth=1;
+  flame(cxp,py+7,t,b.x*3+b.y,l2?1.5:1.1);
+  if(l2)star2(px+1,py+1);
+  break;}
  case 'hata':{
   const v=(b.x*7+b.y*13)%3, l2h=b.l===2;
-  AR(px+1,py+T-4,T-2,4,'rgba(0,0,0,.2)');
+  // м'яка тінь на землі (зсунута праворуч — сонце згори-зліва)
+  cx.fillStyle='rgba(0,0,0,.17)';cx.beginPath();cx.ellipse(px+T/2+3,py+T-2,20,5.5,0,0,7);cx.fill();
+  // город збоку (не взимку)
   if(se!==3){AR(px-10,py+T-13,8,11,'#7a5c34');
    cx.fillStyle=se===0?'#8fce6a':se===2?'#d9a52e':'#6faa4e';
    for(let gy=0;gy<3;gy++)for(let gx=0;gx<2;gx++)cx.fillRect(px-9+gx*4,py+T-12+gy*4,2,2);}
-  if(v===2){
-   wWall(px-2,py+14,T+4,T-15);
-   thatch2(px-4,py+12,T+8,4,win);
-   pDoor(px+15,py+21,14);pWin(px+3,py+21);pWin(px+27,py+21);
-   AR(px+30,py+4,5,9,'#b0653a');
-  }else{
-   wWall(px+2,py+12,T-6,T-13);
-   thatch2(px,py+10,T-2,4,win);
-   if(v===1){
-    ORR(px+4,py+16,12,4,'#8a6a42');AR(px+5,py+20,2,15,'#2b2016');AR(px+13,py+20,2,15,'#2b2016');
-    pDoor(px+6,py+21,14);pWin(px+21,py+20);
-    AR(px+18,py+20,3,8,'#3d6a9c');AR(px+29,py+20,3,8,'#3d6a9c');
-    if(se!==3){AR(px+33,py+24,1,10,'#4e8a38');cx.fillStyle='#c94f7b';cx.beginPath();cx.arc(px+33,py+24,2,0,7);cx.arc(px+34,py+28,2,0,7);cx.fill();}
-   }else{
-    pDoor(px+6,py+20,15);pWin(px+21,py+20);
-    AR(px+1,py+T-6,T-4,3,'#d9b45a');
-   }
-   AR(px+26,py+2,5,9,'#b0653a');AR(px+25,py,7,3,'#2b2016');
-  }
-  smoke(px+T-9,py-2,t,(px*7+py)%10/10);
-  if(l2h){
+  // --- СТІНИ: передня грань + вужча бічна (об'єм) + кольоровий цоколь ---
+  const wx=px+4,wy=py+18,ww=T-8,wh=T-19,base=v===0?'#3d6a9c':v===1?'#9a5340':'#4a7a4a';
+  cx.fillStyle='#d6c9a8';cx.fillRect(wx+ww-1,wy,4,wh);                 // бічна грань у тіні
+  cx.fillStyle='#f6efdd';cx.fillRect(wx,wy,ww,wh);                    // передня стіна (біла глина)
+  cx.fillStyle='rgba(120,100,70,.13)';cx.fillRect(wx+ww-7,wy,7,wh);   // м'яка тінь до правого краю
+  cx.fillStyle=base;cx.fillRect(wx-1,wy+wh-4,ww+4,4);                 // призьба (кольоровий цоколь)
+  cx.fillStyle='rgba(0,0,0,.13)';cx.fillRect(wx,wy,ww,2);             // тінь під карнизом
+  // двері (з аркою) по центру
+  ORR(px+15,wy+5,9,wh-5,'#563c26');cx.fillStyle='#6e4c2c';cx.fillRect(px+16,wy+6,7,wh-7);
+  cx.fillStyle='#caa46a';cx.beginPath();cx.arc(px+19,wy+6,4,Math.PI,0);cx.fill();
+  cx.fillStyle='#e8c98a';cx.fillRect(px+21,wy+11,1,4); // клямка
+  // вікна з рамою й віконницями
+  const winY=wy+6,wcol=win?'#b8ccdd':'#ffe08a';
+  [px+6,px+26].forEach(fx=>{ORR(fx,winY,7,8,'#6e4c2c');cx.fillStyle=wcol;cx.fillRect(fx+1,winY+1,5,6);
+   cx.fillStyle='#6e4c2c';cx.fillRect(fx+3,winY+1,1,6);cx.fillRect(fx+1,winY+3,5,1);
+   cx.fillStyle=base;cx.fillRect(fx-2,winY,1,8);cx.fillRect(fx+7,winY,1,8);});
+  // --- СТРІХА: об'ємний двосхилий дах із навісом, гребенем і пасмами ---
+  const eL=px-3,eR=px+T+3,rL=px+11,rR=px+T-11,ry=py+3,ey=wy,mid=px+T/2;
+  const rcol=win?'#e7ecf1':(v===2?'#bd8d40':'#d0a048'),rdk=win?'#c7d1dc':(v===2?'#956d2c':'#a87d31');
+  cx.fillStyle=rcol;cx.beginPath();cx.moveTo(eL,ey);cx.lineTo(rL,ry);cx.lineTo(rR,ry);cx.lineTo(eR,ey);cx.closePath();cx.fill();
+  cx.fillStyle=rdk;cx.beginPath();cx.moveTo(mid,ry);cx.lineTo(rR,ry);cx.lineTo(eR,ey);cx.lineTo(mid,ey);cx.closePath();cx.fill(); // права грань темніша
+  cx.strokeStyle=win?'rgba(150,165,180,.5)':'rgba(120,88,38,.5)';cx.lineWidth=1; // солом'яні пасма
+  for(let i=1;i<=3;i++){const yy=ry+(ey-ry)*i/4,k=(rL-eL)*i/4;cx.beginPath();cx.moveTo(eL+k,yy);cx.lineTo(eR-k,yy);cx.stroke();}
+  cx.fillStyle=win?'#eef3f7':'rgba(255,225,150,.28)';cx.beginPath();cx.moveTo(eL,ey);cx.lineTo(rL,ry);cx.lineTo(rL+4,ry);cx.lineTo(eL+7,ey);cx.closePath();cx.fill(); // блик на лівому схилі
+  cx.fillStyle=win?'#b9c2cc':'#7e5f28';cx.fillRect(rL,ry-1,rR-rL,3); // гребінь
+  cx.fillStyle='rgba(0,0,0,.10)';cx.fillRect(wx,ey,ww,2); // тінь навісу на стіні
+  // комин + дим
+  AR(px+25,py,5,8,'#a15c3c');AR(px+24,py-2,7,3,'#2b2016');
+  smoke(px+27,py-3,t,(px*7+py)%10/10);
+  if(l2h){ // біла хата з садком: вишні коло хати
    const bl=se===0;
    AR(px+T+2,py+22,2,12,'#6b4a2a');
    cx.fillStyle='#2b2016';cx.beginPath();cx.arc(px+T+3,py+18,7,0,7);cx.fill();
@@ -2016,7 +2151,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'skl':{
   const l2s=b.l===2;
-  AR(px+2,py+34,l2s?44:32,4,'rgba(0,0,0,.2)');
+  softsh(px+2,l2s?44:32);
   AR(px+4,py+30,4,7,'#2b2016');AR(px+16,py+30,4,7,'#2b2016');AR(px+28,py+30,4,7,'#2b2016');
   vinci2(px+2,py+12,32,3);thatch2(px,py+10,36,3,win);
   ORR(px+13,py+16,9,13,'#4a3a28');AR(px+15,py+21,5,1,'#6e5232');
@@ -2027,7 +2162,7 @@ function drawB(b,px,py,t,win,se){
   }
   break;}
  case 'vozov':{
-  AR(px+1,py+34,34,4,'rgba(0,0,0,.2)');
+  softsh(px+1,34);
   vinci2(px+1,py+12,34,4);thatch2(px-1,py+10,40,2,win);
   ORR(px+9,py+16,16,19,'#3a2c1a');AR(px+11,py+18,12,15,'#4a3a28');AR(px+16,py+18,2,15,'#2b2016');
   cx.strokeStyle='#2b2016';cx.lineWidth=2;cx.beginPath();cx.arc(px+31,py+31,5,0,7);cx.stroke();
@@ -2035,7 +2170,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'bazar':{
   const l2b=b.l===2;
-  AR(px+1,py+32,l2b?52:34,4,'rgba(0,0,0,.2)');
+  softsh(px+1,l2b?52:34);
   for(let i2=0;i2<(l2b?3:2);i2++){const bx=px+2+i2*18;
    ORR(bx,py+16,14,18,'#c9a86e');
    for(let s2=0;s2<3;s2++)AR(bx+s2*5,py+10,4,7,s2%2?(i2?'#c94f2b':'#3d6a9c'):'#e8ddc0');
@@ -2048,7 +2183,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'khliv':{
   const l2h3=b.l===2;
-  AR(px,py+34,l2h3?46:38,4,'rgba(0,0,0,.2)');
+  softsh(px,l2h3?46:38);
   vinci2(px,py+16,36,3);thatch2(px-2,py+14,42,2,win);
   ORR(px+4,py+6,12,7,'#d9c06a');AR(px+6,py+7,3,2,'#c0a850');AR(px+11,py+8,3,2,'#c0a850');
   ORR(px+22,py+20,9,8,'#3a2c1a');AR(px+24,py+22,5,4,'#e8ddc0');AR(px+24,py+22,5,2,'#8a6538');
@@ -2061,7 +2196,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'ryba':{
   const l2r=b.l===2;
-  AR(px,py+34,l2r?44:36,4,'rgba(0,0,0,.2)');
+  softsh(px,l2r?44:36);
   vinci2(px+1,py+16,20,3);thatch2(px-1,py+14,26,2,win);
   pDoor(px+6,py+22,12);
   AR(px+25,py+6,2,28,'#2b2016');AR(px+33,py+6,2,28,'#2b2016');
@@ -2116,7 +2251,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'korchma':{
   const l2k=b.l===2;
-  AR(px,py+34,l2k?46:38,4,'rgba(0,0,0,.2)');
+  softsh(px,l2k?46:38);
   vinci2(px,py+14,l2k?27:34,4);thatch2(px-2,py+12,l2k?33:40,3,win);
   pDoor(px+(l2k?10:13),py+20,14);
   ORR(px+3,py+18,6,8,'#7a5a34');AR(px+4,py+19,4,4,'#ffd98a');
@@ -2131,7 +2266,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'kuznya':{
   const l2z=b.l===2;
-  AR(px,py+34,l2z?42:32,4,'rgba(0,0,0,.2)');
+  softsh(px,l2z?42:32);
   ORR(px+1,py+14,l2z?26:30,20,'#8f9299');
   for(let i2=0;i2<3;i2++)for(let q=0;q<3;q++)AR(px+2+q*8+(i2%2)*3,py+15+i2*6,6,4,'#a8abb2');
   thatch2(px-1,py+12,l2z?30:36,2,win);
@@ -2151,7 +2286,7 @@ function drawB(b,px,py,t,win,se){
  case 'vezha':{
   const l2v=b.l===2;
   if(l2v){
-   AR(px+4,py+34,26,4,'rgba(0,0,0,.2)');
+   softsh(px+4,26);
    ORR(px+6,py+8,22,26,'#8f9299');
    for(let i2=0;i2<4;i2++)for(let q=0;q<3;q++)AR(px+7+q*7+(i2%2)*3,py+9+i2*6,6,5,(i2+q)%2?'#a8abb2':'#9a9da4');
    for(let q=0;q<4;q++)ORR(px+6+q*6,py+3,4,5,'#8f9299');
@@ -2161,7 +2296,7 @@ function drawB(b,px,py,t,win,se){
    cx.fillStyle='#5a5d63';cx.beginPath();cx.arc(px+26,py+19.5,1.6,0,7);cx.fill();
    pDoor(px+13,py+26,8);
   }else{
-   AR(px+6,py+34,24,4,'rgba(0,0,0,.2)');
+   softsh(px+6,24);
    AR(px+8,py+16,3,20,'#2b2016');AR(px+24,py+16,3,20,'#2b2016');
    AR(px+9,py+17,1,18,'#7a5c38');AR(px+25,py+17,1,18,'#7a5c38');
    cx.strokeStyle='#2b2016';cx.beginPath();cx.moveTo(px+9,py+34);cx.lineTo(px+26,py+18);cx.moveTo(px+26,py+34);cx.lineTo(px+9,py+18);cx.stroke();
@@ -2180,7 +2315,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'garm':{
   const l2g=b.l===2, gw=l2g?36:30, bl=l2g?26:20;
-  AR(px+4,py+34,gw,4,'rgba(0,0,0,.2)');
+  softsh(px+4,gw);
   ORR(px+5,py+18,gw-2,16,'#5a4a3a');
   for(let q=0;q<3;q++)AR(px+7+q*9,py+20,7,4,'#4a3a2a');
   if(l2g)AR(px+30,py+20,7,4,'#4a3a2a');
@@ -2196,7 +2331,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'vyn':{
   const l2y=b.l===2, st=.5+.5*Math.sin(t/900); // пара з куба
-  AR(px+4,py+34,30,4,'rgba(0,0,0,.2)');
+  softsh(px+4,30);
   ORR(px+4,py+16,28,18,'#7a6242');                        // зруб винокурні
   for(let q=0;q<3;q++)AR(px+7+q*8,py+19,6,2,'#6a5238');
   thatch2(px+3,py+12,30,5,win);                           // стріха
@@ -2214,7 +2349,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'lyv':{
   const l2l=b.l===2, fw=l2l?32:26, gl=.5+.5*Math.sin(t/420); // горно дихає міхами
-  AR(px+3,py+34,fw+3,4,'rgba(0,0,0,.2)');
+  softsh(px+3,fw+3);
   ORR(px+3,py+13,fw,21,'#6b6560');                        // мурований корпус
   for(let q=0;q<3;q++)AR(px+6+q*8,py+16,6,3,'#5a544f');   // кладка
   ORR(px+fw-5,py+1,7,13,'#5a544f');                       // комин
@@ -2228,7 +2363,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'vitryak':{
   const l2v=b.l===2, tw=l2v?18:14, th=l2v?26:20, ty=l2v?8:14, bw=l2v?18:15;
-  AR(px+8,py+34,l2v?26:20,4,'rgba(0,0,0,.2)');
+  softsh(px+8,l2v?26:20);
   ORR(px+10,py+ty,tw,th,l2v?'#8f9299':'#8a6a42');AR(px+11,py+ty+1,2,th-2,l2v?'#a8abb2':'#95744a');
   thatch2(px+9,py+ty-2,tw+2,2,win);
   ORR(px+14,py+26,6,8,'#4a3a28');
@@ -2239,7 +2374,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'pek':{
   const l2p=b.l===2;
-  AR(px,py+34,l2p?46:38,4,'rgba(0,0,0,.2)');
+  softsh(px,l2p?46:38);
   if(l2p){wWall(px,py+16,22,17);thatch2(px-2,py+14,28,2,win);}
   else{vinci2(px,py+16,22,3);thatch2(px-2,py+14,28,2,win);}
   ORR(px+25,py+18,11,16,'#b06a42');AR(px+27,py+14,4,6,'#8a4c2e');AR(px+26,py+12,6,3,'#2b2016');
@@ -2255,7 +2390,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'sol':{
   const l2o=b.l===2;
-  AR(px,py+34,l2o?48:40,4,'rgba(0,0,0,.2)');
+  softsh(px,l2o?48:40);
   vinci2(px+1,py+16,20,3);thatch2(px-1,py+14,26,2,win);
   pDoor(px+6,py+22,12);
   ORR(px+24,py+24,7,10,'#8a6a42');ORR(px+32,py+26,6,8,'#8a6a42');
@@ -2270,7 +2405,7 @@ function drawB(b,px,py,t,win,se){
   break;}
  case 'tserkva':{
   const l2c=b.l===2;
-  AR(px+2,py+34,l2c?40:32,4,'rgba(0,0,0,.2)');
+  softsh(px+2,l2c?40:32);
   wWall(px+4,py+18,28,16);
   ORR(px+14,py+8,8,11,'#f5eedb');
   const dome=(dx,dy,r)=>{cx.fillStyle='#2b2016';cx.beginPath();cx.arc(px+dx,py+dy,r+1,0,7);cx.fill();
@@ -2497,7 +2632,8 @@ function updateLJ(b,dt,t,key){
  const L=b[key], hx=b.x*T+T/2+(key==='lj2'?12:0), hy=b.y*T+T+4;
  const other=key==='lj'?b.lj2:b.lj;
  const ex=(other&&(other.st==='go_chop'||other.st==='chop'||other.st==='go_plant'||other.st==='plant'))?other.tg:null;
- const spd=(roadAt(L.x,L.y)?2.2:1.3)*(dt/16)*(b.l===2?1.3:1);
+ const spd=1.3*roadMul(L.x,L.y)*(dt/16)*(b.l===2?1.3:1);
+ addTraf(L.x,L.y,dt*TRAFW);
  const goTo=(tx,ty)=>{const d=Math.hypot(tx-L.x,ty-L.y);
   if(d<5)return true;
   L.x+=(tx-L.x)/d*spd;L.y+=(ty-L.y)/d*spd;return false;};
@@ -2611,7 +2747,8 @@ function updateGJ(b,dt,t){
  const cfg=GCFG[b.t];if(!cfg)return;
  if(!b.gj)b.gj={x:b.x*T+T/2,y:b.y*T+T+4,st:'seek',tm:0,carry:0};
  const G=b.gj, hx=b.x*T+T/2, hy=b.y*T+T+4;
- const spd=(roadAt(G.x,G.y)?2.2:1.3)*(dt/16);
+ const spd=1.3*roadMul(G.x,G.y)*(dt/16);
+ addTraf(G.x,G.y,dt*TRAFW);
  const goTo=(tx,ty)=>{const d=Math.hypot(tx-G.x,ty-G.y);
   if(d<5)return true;G.x+=(tx-G.x)/d*spd;G.y+=(ty-G.y)/d*spd;return false;};
  switch(G.st){
@@ -2706,7 +2843,7 @@ function updateCart(c,dt,t){
   else return;
  }
  const d=Math.hypot(c.tx-c.x,c.ty-c.y);
- if(d>4){const st=Math.min(d,(roadAt(c.x,c.y)?5.5:3)*(dt/16));
+ if(d>4){const st=Math.min(d,3*roadMul(c.x,c.y)*(dt/16));addTraf(c.x,c.y,dt*TRAFC); // важкий віз протоптує сильніше за пішого
   c.x+=(c.tx-c.x)/d*st;c.y+=(c.ty-c.y)/d*st;c.rot+=st/4.2; // 4.2 — радіус колеса, тож оберт збігається з ходом
   return;}
  if(c.job.ph===0){
@@ -2826,6 +2963,22 @@ function loadGame(str){
   ['Скасувати',hideModal]]);
 }
 
+// Завершення будівництва/розбудови. Кличеться з loop() (лічильник дійшов 0) і з толоки
+// (silent — без окремих тостів, толока звітує сама). Раніше цей код жив у dayTick().
+function finishBuild(b,silent){
+ b.cd=0;
+ if(!silent){toast(BD[b.t].ic+' '+BD[b.t].n+' — збудовано!');chron(BD[b.t].n+' збудовано.');}
+ if(b.t==='pole')b.gcd=2+(Math.random()<.5?0:1); // проростання: 2-3 дні до першого врожаю
+ if(WORKT.includes(b.t)&&freeWorkers()>0){b.wk=1;b.wd=0;b.wf=Math.random()<.4;b.wn=nm(b.wf);if(!silent)toast('👤 '+b.wn+' береться до діла.');}
+ if(b.t==='vozov')syncCarts(); // нова возовня — віз має з'явитись одразу, а не наступної доби
+}
+function finishUpg(b,silent){
+ b.ucd=0;b.l=2;
+ if(b.t==='pal')b.hp=Math.min(8,(b.hp||4)+4);
+ if(b.t==='vorota')b.hp=Math.min(14,(b.hp||8)+6);
+ if(!silent){toast('⬆️ '+UP[b.t].n2+' — готово!');chron('Розбудовано: '+UP[b.t].n2+'.');}
+ if(b.t==='vozov')syncCarts(); // Велика возовня з другим візником піднімає cartCap
+}
 // ===== ЦИКЛ =====
 let last=0,acc=0,GT=0;
 function loop(t){
@@ -2834,6 +2987,15 @@ function loop(t){
  // Всі позначки часу (бій, вози, здобувачі) ставляться від нього, а не від реального t.
  if(!manualPause)GT+=dt;
  rebuildRG(); // сітка доріг завжди свіжа: усе, що бігає й возить, звіряється з нею щокадру
+ if(!manualPause){
+  // будівництво/розбудова в реальному часі: BUILDMS на все, завершення кличе finishBuild/finishUpg
+  for(const b of S.b){
+   if(b.cd){b.cd-=dt;if(b.cd<=0)finishBuild(b);}
+   else if(b.ucd){b.ucd-=dt;if(b.ucd<=0)finishUpg(b);}
+  }
+  // згасання протоптаності — стежки без ходьби поволі заростають (за ~WEARTAU)
+  const wf=1-dt/WEARTAU;for(let i=0;i<TRAF.length;i++)TRAF[i]*=wf;
+ }
  if(!paused){acc+=dt;if(acc>=DAY){acc-=DAY;dayTick();}}
  const ph=acc/DAY;
  // доба: день (0-.55) → вечір (.55-.72, сутінки до 50%) → ніч (.72-.92, згущується до 100%, тримається) → досвіток (.92-1, світлішає)
