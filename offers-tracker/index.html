@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Трекер смачних пропозицій — відстежуй знижки на їжу, акції в ресторанах, магазинах та кафе, рахуй заощадження.">
+  <title>🍽️ Трекер смачних пропозицій</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🍽️</span>
+      <div>
+        <h1>Трекер смачних пропозицій</h1>
+        <p class="tagline">Стеж за знижками, лови акції, рахуй заощадження</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="themeBtn" class="icon-btn" title="Змінити тему" aria-label="Змінити тему">🌙</button>
+      <button id="exportBtn" class="ghost-btn" title="Експортувати дані у файл">⬇ Експорт</button>
+      <button id="importBtn" class="ghost-btn" title="Імпортувати дані з файлу">⬆ Імпорт</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+      <button id="addBtn" class="primary-btn">＋ Додати пропозицію</button>
+    </div>
+  </header>
+
+  <!-- ===== СТАТИСТИКА ===== -->
+  <section class="stats" id="stats" aria-label="Статистика">
+    <div class="stat-card">
+      <span class="stat-icon">📋</span>
+      <div><b id="statTotal">0</b><small>усього пропозицій</small></div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">🔥</span>
+      <div><b id="statActive">0</b><small>активних</small></div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">💰</span>
+      <div><b id="statSaved">0 ₴</b><small>заощаджено (куплено)</small></div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">📉</span>
+      <div><b id="statAvg">0%</b><small>середня знижка</small></div>
+    </div>
+    <div class="stat-card best">
+      <span class="stat-icon">🏆</span>
+      <div><b id="statBest">—</b><small>найкраща знижка</small></div>
+    </div>
+  </section>
+
+  <!-- ===== ФІЛЬТРИ ===== -->
+  <section class="controls">
+    <div class="search-wrap">
+      <span class="search-ico">🔎</span>
+      <input type="search" id="search" placeholder="Пошук за назвою, закладом чи нотаткою…" autocomplete="off">
+    </div>
+    <div class="filter-row" id="catFilter" role="tablist" aria-label="Категорії"></div>
+    <div class="filter-row secondary">
+      <select id="statusFilter" title="Фільтр за статусом">
+        <option value="all">Усі статуси</option>
+        <option value="active">🔥 Активні</option>
+        <option value="bought">✅ Куплені</option>
+        <option value="expired">⌛ Прострочені</option>
+      </select>
+      <select id="sortBy" title="Сортування">
+        <option value="added-desc">Спершу нові</option>
+        <option value="added-asc">Спершу старі</option>
+        <option value="discount-desc">Найбільша знижка</option>
+        <option value="price-asc">Найдешевші</option>
+        <option value="price-desc">Найдорожчі</option>
+        <option value="expiry-asc">Скоро згорять</option>
+        <option value="rating-desc">Найвищий рейтинг</option>
+      </select>
+      <label class="fav-toggle">
+        <input type="checkbox" id="favOnly"> ⭐ Лише улюблені
+      </label>
+    </div>
+  </section>
+
+  <!-- ===== СПИСОК ПРОПОЗИЦІЙ ===== -->
+  <main>
+    <div id="grid" class="grid"></div>
+    <div id="empty" class="empty" hidden>
+      <span class="empty-ico">🍲</span>
+      <h2>Поки що порожньо</h2>
+      <p>Додай першу смачну пропозицію, щоб не проґавити знижку!</p>
+      <button class="primary-btn" onclick="document.getElementById('addBtn').click()">＋ Додати пропозицію</button>
+    </div>
+  </main>
+
+  <!-- ===== МОДАЛКА ФОРМИ ===== -->
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h2 id="modalTitle">Нова пропозиція</h2>
+        <button class="icon-btn" id="closeModal" aria-label="Закрити">✕</button>
+      </div>
+      <form id="offerForm" class="offer-form">
+        <input type="hidden" id="offerId">
+        <label>Назва страви / товару *
+          <input type="text" id="fName" required maxlength="80" placeholder="Напр. Піца «Маргарита» 30 см">
+        </label>
+        <div class="form-row">
+          <label>Категорія
+            <select id="fCategory"></select>
+          </label>
+          <label>Заклад / магазин
+            <input type="text" id="fPlace" maxlength="60" placeholder="Напр. Pizza Bro">
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Стара ціна, ₴
+            <input type="number" id="fOld" min="0" step="0.01" placeholder="0">
+          </label>
+          <label>Нова ціна, ₴ *
+            <input type="number" id="fNew" min="0" step="0.01" required placeholder="0">
+          </label>
+          <div class="discount-preview">
+            <small>Знижка</small>
+            <b id="discPreview">—</b>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>Діє до
+            <input type="date" id="fExpiry">
+          </label>
+          <label>Рейтинг
+            <div class="star-input" id="starInput" aria-label="Рейтинг у зірках"></div>
+          </label>
+        </div>
+        <label>Посилання на пропозицію
+          <input type="url" id="fUrl" placeholder="https://…">
+        </label>
+        <label>Нотатки
+          <textarea id="fNotes" rows="2" maxlength="300" placeholder="Умови, склад, розмір порції…"></textarea>
+        </label>
+        <label class="fav-toggle inline">
+          <input type="checkbox" id="fFav"> ⭐ Додати в улюблені
+        </label>
+        <div class="modal-foot">
+          <button type="button" class="ghost-btn" id="cancelBtn">Скасувати</button>
+          <button type="submit" class="primary-btn">Зберегти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== ТОСТ ===== -->
+  <div id="toast" class="toast" hidden></div>
+
+  <footer class="foot">
+    <span>Дані зберігаються локально у твоєму браузері. Ніщо не надсилається на сервер.</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
