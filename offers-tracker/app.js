@@ -7,23 +7,37 @@
 const STORE_KEY = 'tasty_offers_v1';
 const THEME_KEY = 'tasty_theme';
 
-// Каталог категорій: ключ → {іконка, назва}
+// Каталог категорій: ключ → {іконка, назва}. «Смачна» = будь-яка вигідна, не лише їжа.
 const CATEGORIES = {
-  restaurant: { icon: '🍽️', name: 'Ресторан' },
-  cafe:       { icon: '☕', name: 'Кафе' },
-  fastfood:   { icon: '🍔', name: 'Фастфуд' },
-  bakery:     { icon: '🥐', name: 'Пекарня' },
-  grocery:    { icon: '🛒', name: 'Продукти' },
-  delivery:   { icon: '🛵', name: 'Доставка' },
-  dessert:    { icon: '🍰', name: 'Десерти' },
-  drinks:     { icon: '🥤', name: 'Напої' },
-  other:      { icon: '🍴', name: 'Інше' },
+  food:        { icon: '🍽️', name: 'Їжа та напої' },
+  grocery:     { icon: '🛒', name: 'Продукти' },
+  electronics: { icon: '📱', name: 'Техніка' },
+  clothing:    { icon: '👕', name: 'Одяг та взуття' },
+  home:        { icon: '🏠', name: 'Дім і побут' },
+  beauty:      { icon: '💄', name: 'Краса та здоров\'я' },
+  travel:      { icon: '✈️', name: 'Подорожі' },
+  entertainment:{ icon: '🎭', name: 'Розваги' },
+  services:    { icon: '🛠️', name: 'Послуги' },
+  kids:        { icon: '🧸', name: 'Дитячі товари' },
+  auto:        { icon: '🚗', name: 'Авто' },
+  sport:       { icon: '⚽', name: 'Спорт і хобі' },
+  other:       { icon: '🏷️', name: 'Інше' },
 };
+
+// Міста України для підказок у формі та швидких фільтрів.
+const CITIES = [
+  'Онлайн / вся Україна',
+  'Київ', 'Харків', 'Одеса', 'Дніпро', 'Львів', 'Запоріжжя', 'Кривий Ріг',
+  'Миколаїв', 'Вінниця', 'Полтава', 'Чернігів', 'Черкаси', 'Житомир', 'Суми',
+  'Хмельницький', 'Чернівці', 'Рівне', 'Івано-Франківськ', 'Тернопіль', 'Луцьк',
+  'Ужгород', 'Кропивницький', 'Кременчук', 'Біла Церква', 'Маріуполь', 'Мелітополь',
+];
 
 // ===== СТАН =====
 let offers = load();          // масив пропозицій
 let filters = {
   cat: 'all',
+  city: 'all',
   status: 'all',
   favOnly: false,
   search: '',
@@ -109,6 +123,23 @@ function renderCatChips(){
     ch.onclick = () => { filters.cat = ch.dataset.cat; render(); });
 }
 
+// Випадайка міст: лише ті, що реально трапляються у пропозиціях (з лічильником).
+function renderCityFilter(){
+  const sel = $('#cityFilter');
+  const counts = {};
+  offers.forEach(o => { const c = o.city || ''; if(c) counts[c] = (counts[c]||0)+1; });
+  const cities = Object.keys(counts).sort((a,b) => a.localeCompare(b, 'uk'));
+  const cur = filters.city;
+  let html = `<option value="all">🇺🇦 Усі міста (${offers.length})</option>`;
+  for(const c of cities){
+    html += `<option value="${esc(c)}">📍 ${esc(c)} (${counts[c]})</option>`;
+  }
+  sel.innerHTML = html;
+  // якщо обране місто зникло (напр. видалили останню пропозицію) — скидаємо на «усі»
+  sel.value = cities.includes(cur) || cur === 'all' ? cur : 'all';
+  filters.city = sel.value;
+}
+
 // ===== ПОРЯДОК СОРТУВАННЯ =====
 function sortOffers(list){
   const s = filters.sort;
@@ -130,15 +161,17 @@ function sortOffers(list){
 // ===== ГОЛОВНИЙ РЕНДЕР =====
 function render(){
   renderCatChips();
+  renderCityFilter();
   renderStats();
 
   const q = filters.search.trim().toLowerCase();
   let list = offers.filter(o => {
     if(filters.cat !== 'all' && o.category !== filters.cat) return false;
+    if(filters.city !== 'all' && (o.city||'') !== filters.city) return false;
     if(filters.status !== 'all' && effStatus(o) !== filters.status) return false;
     if(filters.favOnly && !o.fav) return false;
     if(q){
-      const hay = (o.name + ' ' + (o.place||'') + ' ' + (o.notes||'')).toLowerCase();
+      const hay = (o.name + ' ' + (o.place||'') + ' ' + (o.city||'') + ' ' + (o.notes||'')).toLowerCase();
       if(!hay.includes(q)) return false;
     }
     return true;
@@ -197,7 +230,7 @@ function cardHTML(o){
     </div>
     <div class="card-body">
       ${nameHtml}
-      ${o.place ? `<p class="card-place">📍 ${esc(o.place)}</p>` : '<p class="card-place">&nbsp;</p>'}
+      ${placeLine(o)}
       <div class="price-row">
         <span class="price-new">${money(o.newPrice)}</span>
         ${oldP}
@@ -215,6 +248,14 @@ function cardHTML(o){
       <button class="mini-btn del" data-act="del">🗑</button>
     </div>
   </article>`;
+}
+
+// Рядок «заклад · місто» під назвою картки.
+function placeLine(o){
+  const parts = [];
+  if(o.place) parts.push('🏬 ' + esc(o.place));
+  if(o.city)  parts.push('📍 ' + esc(o.city));
+  return parts.length ? `<p class="card-place">${parts.join(' · ')}</p>` : '<p class="card-place">&nbsp;</p>';
 }
 
 function bindCards(){
@@ -256,6 +297,9 @@ function initCategorySelect(){
   $('#fCategory').innerHTML = Object.entries(CATEGORIES)
     .map(([k,c]) => `<option value="${k}">${c.icon} ${c.name}</option>`).join('');
 }
+function initCitiesDatalist(){
+  $('#citiesList').innerHTML = CITIES.map(c => `<option value="${esc(c)}">`).join('');
+}
 function renderStarInput(){
   $('#starInput').innerHTML = [1,2,3,4,5]
     .map(n => `<span data-n="${n}" class="${n<=formRating?'on':''}">★</span>`).join('');
@@ -278,6 +322,7 @@ function openForm(id){
     $('#offerId').value = o.id;
     $('#fName').value = o.name;
     $('#fCategory').value = o.category;
+    $('#fCity').value = o.city || '';
     $('#fPlace').value = o.place || '';
     $('#fOld').value = o.oldPrice || '';
     $('#fNew').value = o.newPrice;
@@ -289,7 +334,7 @@ function openForm(id){
   }else{
     $('#modalTitle').textContent = 'Нова пропозиція';
     $('#offerId').value = '';
-    $('#fCategory').value = 'restaurant';
+    $('#fCategory').value = 'food';
     formRating = 0;
   }
   renderStarInput();
@@ -314,6 +359,7 @@ function submitForm(e){
   const data = {
     name: $('#fName').value.trim(),
     category: $('#fCategory').value,
+    city: $('#fCity').value.trim(),
     place: $('#fPlace').value.trim(),
     oldPrice: parseFloat($('#fOld').value) || 0,
     newPrice: parseFloat($('#fNew').value) || 0,
@@ -359,6 +405,7 @@ function importData(file){
         added: o.added || Date.now(),
         name: String(o.name),
         category: CATEGORIES[o.category] ? o.category : 'other',
+        city: o.city || '',
         place: o.place || '',
         oldPrice: Number(o.oldPrice) || 0,
         newPrice: Number(o.newPrice) || 0,
@@ -407,11 +454,13 @@ function seedDemo(){
   const today = new Date();
   const plus = (d) => { const x = new Date(today); x.setDate(x.getDate()+d); return x.toISOString().slice(0,10); };
   offers = [
-    { id: uid(), added: Date.now()-4e6, name:'Піца «Пепероні» 30 см', category:'delivery', place:'Pizza Bro', oldPrice:249, newPrice:179, expiry:plus(2), url:'', notes:'Тільки самовивіз у будні до 16:00', fav:true, rating:5, status:'active' },
-    { id: uid(), added: Date.now()-3e6, name:'Круасан з мигдалем', category:'bakery', place:'Львівські пляцки', oldPrice:65, newPrice:45, expiry:plus(0), url:'', notes:'', fav:false, rating:4, status:'active' },
-    { id: uid(), added: Date.now()-2e6, name:'Сет «Філадельфія» 8 шт', category:'restaurant', place:'Sushi Master', oldPrice:399, newPrice:299, expiry:plus(5), url:'', notes:'До сету — імбир і соєвий соус', fav:true, rating:5, status:'active' },
-    { id: uid(), added: Date.now()-1e6, name:'Кава лате + чізкейк', category:'cafe', place:'Aroma Kava', oldPrice:150, newPrice:99, expiry:plus(-1), url:'', notes:'Комбо ранку', fav:false, rating:3, status:'active' },
-    { id: uid(), added: Date.now()-5e5, name:'Бургер «Дабл Чіз»', category:'fastfood', place:'Burger Point', oldPrice:180, newPrice:135, expiry:plus(1), url:'', notes:'', fav:false, rating:4, status:'bought' },
+    { id: uid(), added: Date.now()-6e6, name:'Піца «Пепероні» 30 см', category:'food', city:'Львів', place:'Pizza Bro', oldPrice:249, newPrice:179, expiry:plus(2), url:'', notes:'Тільки самовивіз у будні до 16:00', fav:true, rating:5, status:'active' },
+    { id: uid(), added: Date.now()-5e6, name:'Смартфон Xiaomi Redmi Note 13', category:'electronics', city:'Онлайн / вся Україна', place:'Rozetka', oldPrice:9999, newPrice:7499, expiry:plus(4), url:'', notes:'−25% за промокодом, доставка Новою поштою', fav:true, rating:5, status:'active' },
+    { id: uid(), added: Date.now()-4e6, name:'Зимова куртка The North Face', category:'clothing', city:'Київ', place:'Intertop', oldPrice:5200, newPrice:3120, expiry:plus(6), url:'', notes:'Розпродаж колекції минулого сезону', fav:false, rating:4, status:'active' },
+    { id: uid(), added: Date.now()-3e6, name:'Тур у Карпати на 3 дні', category:'travel', city:'Івано-Франківськ', place:'Coral Travel', oldPrice:6500, newPrice:4900, expiry:plus(9), url:'', notes:'Проживання + сніданки, група до 12 осіб', fav:true, rating:5, status:'active' },
+    { id: uid(), added: Date.now()-2e6, name:'Квитки на концерт', category:'entertainment', city:'Харків', place:'Concert.ua', oldPrice:800, newPrice:560, expiry:plus(0), url:'', notes:'Акція «−30% останній день»', fav:false, rating:4, status:'active' },
+    { id: uid(), added: Date.now()-15e5, name:'Набір каструль Rondell', category:'home', city:'Дніпро', place:'Comfy', oldPrice:2400, newPrice:1680, expiry:plus(-1), url:'', notes:'', fav:false, rating:3, status:'active' },
+    { id: uid(), added: Date.now()-5e5, name:'Абонемент у спортзал (3 міс)', category:'sport', city:'Одеса', place:'Sport Life', oldPrice:3000, newPrice:1950, expiry:plus(1), url:'', notes:'Чорна п’ятниця', fav:false, rating:4, status:'bought' },
   ];
   save();
 }
@@ -420,6 +469,7 @@ function seedDemo(){
 function init(){
   initTheme();
   initCategorySelect();
+  initCitiesDatalist();
   seedDemo();
   render();
 
@@ -442,6 +492,7 @@ function init(){
 
   // фільтри
   $('#search').oninput = (e) => { filters.search = e.target.value; render(); };
+  $('#cityFilter').onchange = (e) => { filters.city = e.target.value; render(); };
   $('#statusFilter').onchange = (e) => { filters.status = e.target.value; render(); };
   $('#sortBy').onchange = (e) => { filters.sort = e.target.value; render(); };
   $('#favOnly').onchange = (e) => { filters.favOnly = e.target.checked; render(); };

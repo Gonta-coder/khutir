@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Трекер смачних пропозицій — відстежуй знижки на їжу, акції в ресторанах, магазинах та кафе, рахуй заощадження.">
-  <title>🍽️ Трекер смачних пропозицій</title>
+  <meta name="description" content="Трекер смачних пропозицій — відстежуй вигідні знижки й акції на будь-що (їжа, техніка, одяг, подорожі, послуги) по містах України та рахуй заощадження.">
+  <title>🏷️ Трекер смачних пропозицій</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏷️</text></svg>">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="logo">🍽️</span>
+      <span class="logo">🏷️</span>
       <div>
         <h1>Трекер смачних пропозицій</h1>
-        <p class="tagline">Стеж за знижками, лови акції, рахуй заощадження</p>
+        <p class="tagline">Вигідні акції на будь-що — по містах України</p>
       </div>
     </div>
     <div class="topbar-actions">
@@ -58,6 +58,9 @@
     </div>
     <div class="filter-row" id="catFilter" role="tablist" aria-label="Категорії"></div>
     <div class="filter-row secondary">
+      <select id="cityFilter" title="Фільтр за містом">
+        <option value="all">🇺🇦 Усі міста</option>
+      </select>
       <select id="statusFilter" title="Фільтр за статусом">
         <option value="all">Усі статуси</option>
         <option value="active">🔥 Активні</option>
@@ -106,10 +109,14 @@
           <label>Категорія
             <select id="fCategory"></select>
           </label>
-          <label>Заклад / магазин
-            <input type="text" id="fPlace" maxlength="60" placeholder="Напр. Pizza Bro">
+          <label>Місто
+            <input type="text" id="fCity" list="citiesList" maxlength="40" placeholder="Напр. Київ" autocomplete="off">
+            <datalist id="citiesList"></datalist>
           </label>
         </div>
+        <label>Заклад / магазин / продавець
+          <input type="text" id="fPlace" maxlength="60" placeholder="Напр. Pizza Bro, Rozetka, Comfy…">
+        </label>
         <div class="form-row">
           <label>Стара ціна, ₴
             <input type="number" id="fOld" min="0" step="0.01" placeholder="0">
